@@ -184,6 +184,13 @@
                     :min-width="getColumnWidth('Warehouse')" show-overflow-tooltip />
                 <el-table-column prop="StorageLocation" :label="t('report.magazineStockReport.storageLocation')"
                     :min-width="getColumnWidth('StorageLocation')" show-overflow-tooltip fixed="right" />
+                <el-table-column :label="t('publicText.operation')" width="120" align="center" fixed="right">
+                    <template #default="{ row }">
+                        <el-button type="primary" link size="small" @click="handleViewPanelCodes(row)">
+                            {{ t('report.magazineStockReport.viewPanelCodes') }}
+                        </el-button>
+                    </template>
+                </el-table-column>
                 <template #empty>
                     <div class="flex items-center justify-center h-100%">
                         <el-empty />
@@ -198,12 +205,28 @@
                     layout="total, sizes, prev, pager, next" :total="total" />
             </div>
         </el-card>
+
+        <el-dialog v-model="panelCodesVisible" :title="panelCodesTitle" width="480px">
+            <div v-loading="panelCodesLoading" class="panel-codes-wrapper">
+                <div v-if="panelCodes.length" class="panel-codes-list">
+                    <el-tag v-for="(code, index) in panelCodes" :key="index" type="info" size="large">
+                        {{ code }}
+                    </el-tag>
+                </div>
+                <el-empty v-else-if="!panelCodesLoading" :image-size="80"
+                    :description="t('report.magazineStockReport.panelCodesEmpty')" />
+            </div>
+            <template #footer>
+                <el-button @click="panelCodesVisible = false">{{ t('publicText.close') }}</el-button>
+            </template>
+        </el-dialog>
     </div>
 </template>
 
 <script setup lang="ts">
 import {
     QueryMagazineStockReportPage,
+    QueryPanelCodes,
     ExportMagazineStockReport,
 } from "@/api/report/index";
 import { shortcuts1 } from "@/utils/dataMenu";
@@ -222,6 +245,12 @@ const eltableRef = ref();
 const { tableHeight, calcTableHeight } = useTableHeight(eltableRef);
 const tableData = ref<any[]>([]);
 const total = ref(0);
+
+// 板编码弹窗
+const panelCodesVisible = ref(false);
+const panelCodesLoading = ref(false);
+const panelCodes = ref<string[]>([]);
+const panelCodesTitle = ref("");
 
 const queryTime = ref<any[]>([]);
 
@@ -370,6 +399,31 @@ const handleSearch = () => {
     getData();
 };
 
+// 查看当前行周转框内的板编码
+const handleViewPanelCodes = (row: any) => {
+    panelCodes.value = [];
+    panelCodesTitle.value = `${t("report.magazineStockReport.viewPanelCodes")}（${row.ContainerNo || "-"}）`;
+    panelCodesVisible.value = true;
+    panelCodesLoading.value = true;
+    QueryPanelCodes({
+        BoxNo: row.ContainerNo,
+        WorkOrderNo: row.WorkOrderNo,
+    })
+        .then((res: any) => {
+            if (res.Success) {
+                panelCodes.value = Array.isArray(res.Data) ? res.Data : [];
+            } else {
+                ElMessage.warning(res.Message || t("message.queryFailure"));
+            }
+        })
+        .catch(() => {
+            // 请求拦截器已统一提示错误
+        })
+        .finally(() => {
+            panelCodesLoading.value = false;
+        });
+};
+
 const handleExport = async () => {
     if (!validateRanges()) return;
     exporting.value = true;
@@ -461,5 +515,17 @@ onMounted(() => {
 <style lang="scss" scoped>
 .el-pagination {
     justify-content: center;
+}
+
+.panel-codes-wrapper {
+    min-height: 120px;
+}
+
+.panel-codes-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    max-height: 360px;
+    overflow-y: auto;
 }
 </style>

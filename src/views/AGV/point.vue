@@ -343,7 +343,7 @@ import {
   GetpointType,
   GetpointTag,
   GetEnablePointType,
-  GetAllValorLine,
+  GetAgvLineName,
   DeletePoint,
   QueryPoint,
 } from "@/api/AGV/index";
@@ -601,7 +601,7 @@ const getPathTypeData = () => {
 };
 
 const getLineData = () => {
-    return GetAllValorLine({})
+    return GetAgvLineName({})
         .then((res: any) => {
             lineOptions.value = Array.isArray(res?.Data) ? res.Data : [];
         })

@@ -35,3 +35,10 @@ a,
     padding: 0 2rem;
   } */
 }
+
+/* 统一限制 Element Plus Tooltip 的最大宽度，超长内容自动换行 */
+.el-popper.el-tooltip {
+  max-width: 300px;
+  white-space: normal;
+  word-break: break-all;
+}

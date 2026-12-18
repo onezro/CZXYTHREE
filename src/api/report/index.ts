@@ -7,8 +7,15 @@ export { QueryPackingData } from "./packingDataQuery";
 
 export {
   QueryMagazineStockReportPage,
+  QueryPanelCodes,
   ExportMagazineStockReport,
 } from "./magazineStockReport";
+
+export {
+  QueryPrepRoomRackStockPage,
+  QueryPrepRoomRackStockDetail,
+  QueryPrepRoomRackStockMaterials,
+} from "./prepRoomRackStock";
 
 export function XY_Assembly_OrderStatus(data: any) {
   return request3({

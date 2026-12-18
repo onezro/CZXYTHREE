@@ -14,6 +14,11 @@
                             @keyup.enter="handleSearch" style="width: 180px"
                             :placeholder="t('AGV.magazineOutTask.inputBoxNo')" />
                     </el-form-item>
+                    <el-form-item :label="t('AGV.magazineOutTask.workOrder')" prop="WorkOrder" class="mb-2">
+                        <el-input v-model="searchForm.WorkOrder" clearable @clear="handleSearch"
+                            @keyup.enter="handleSearch" style="width: 180px"
+                            :placeholder="t('AGV.magazineOutTask.inputWorkOrder')" />
+                    </el-form-item>
                     <el-form-item :label="t('AGV.magazineOutTask.status')" prop="Status" class="mb-2">
                         <el-select v-model="searchForm.Status" clearable @change="handleSearch" style="width: 180px"
                             :placeholder="t('AGV.magazineOutTask.selectStatus')">
@@ -156,6 +161,7 @@ const queryTime = ref<any[]>([]);
 const searchForm = reactive({
     TaskNo: "",
     BoxNo: "",
+    WorkOrder: "",
     Status: "",
     IsEmpty: "",
     ExecutionPoint: "",
@@ -197,6 +203,7 @@ const getData = () => {
     const params = {
         TaskNo: searchForm.TaskNo || "",
         BoxNo: searchForm.BoxNo || "",
+        WorkOrder: searchForm.WorkOrder || "",
         Status: searchForm.Status || "",
         IsEmpty: searchForm.IsEmpty || "",
         ExecutionPoint: searchForm.ExecutionPoint || "",
@@ -243,6 +250,7 @@ const handleReset = () => {
     searchForm.EndTime = queryTime.value[1] || "";
     searchForm.TaskNo = "";
     searchForm.BoxNo = "";
+    searchForm.WorkOrder = "";
     searchForm.Status = "";
     searchForm.IsEmpty = "";
     searchForm.ExecutionPoint = "";

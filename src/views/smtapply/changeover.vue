@@ -93,6 +93,13 @@
                                 </vue-qr>
                                 <div class="qrcode-hint">{{ form.Code }}</div>
                             </div>
+                            <div v-if="specialCode != ''" class="qrcode-wrapper qrcode-wrapper--version">
+                                <div class="qrcode-label">ICT特殊产品版本</div>
+                                <vue-qr :text="specialCode" :margin="5" colorDark="#7e57c2" colorLight="#ffffff"
+                                    :logoScale="0.25" :size="200">
+                                </vue-qr>
+                                <div class="qrcode-hint">{{ specialCode }}</div>
+                            </div>
                             <div v-if="form.Order != ''" class="qrcode-wrapper qrcode-wrapper--order">
                                 <div class="qrcode-label">工单</div>
                                 <vue-qr :text="form.Order" :margin="5" colorDark="#4caf50" colorLight="#ffffff"
@@ -197,6 +204,12 @@
                                                 }}</span>
                                         </el-tag>
                                     </div>
+                                </div>
+                                <div v-if="item.EquipName === 'ICT'" class="mt-3 flex items-center justify-between"
+                                    @click.stop>
+                                    <span class="text-base text-gray-600">启用此过站</span>
+                                    <el-switch v-model="item.IsMoveEnable" :active-value="1" :inactive-value="0"
+                                        @change="(val) => handleIctSwitchChange(val)" />
                                 </div>
                             </div>
                         </div>
@@ -476,6 +489,13 @@ const filteredDevices = computed(() => {
     return lineData.value.filter((device, index) => showDevice(device, index));
 });
 
+// ICT特殊产品版本二维码内容：工单号去掉 _A 后缀，拼接BOM版本
+const specialCode = computed(() => {
+    const order = (form.value.Order || "").split("_")[0];
+    const ver = form.value.BomVer || "";
+    return order && ver ? `${order}_${ver}` : "";
+});
+
 const isFormValid = computed(() => {
     return (
         form.value.Order &&
@@ -511,6 +531,37 @@ const workOrderOptions = computed(() =>
         value: item.WorkOrder,
     })),
 );
+
+// ICT“启用此过站”开关状态存储（按 线体+工单 记录最后一次状态）
+const ICT_SWITCH_STORAGE_KEY = "smt_ict_switch_state";
+
+const readIctSwitchMap = (): Record<string, number> => {
+    try {
+        return JSON.parse(localStorage.getItem(ICT_SWITCH_STORAGE_KEY) || "{}");
+    } catch {
+        return {};
+    }
+};
+
+// 切换工单后应用开关状态：该线体生产过的工单取最后一次状态，否则默认打开
+const applyIctSwitchState = () => {
+    if (!form.value.LineName || !form.value.Order) return;
+    const map = readIctSwitchMap();
+    const key = `${form.value.LineName}|${form.value.Order}`;
+    const val = key in map ? map[key] : 1;
+    lineData.value = lineData.value.map((device: any) =>
+        device.EquipName === "ICT" ? { ...device, IsMoveEnable: val } : device,
+    );
+};
+
+// 手动操作开关时记录当前工单的最后一次状态
+const handleIctSwitchChange = (val: any) => {
+    if (!form.value.LineName || !form.value.Order) return;
+    const map = readIctSwitchMap();
+    map[`${form.value.LineName}|${form.value.Order}`] = Number(val);
+    localStorage.setItem(ICT_SWITCH_STORAGE_KEY, JSON.stringify(map));
+};
+
 onMounted(() => {
     const savedLineName = localStorage.getItem("lineName");
     if (savedLineName) {
@@ -539,9 +590,12 @@ const getSMTValorLineEquipMentData = () => {
                     EquipName: item.EquipName,
                     ConveryNum: item.ConveryNum,
                     McIdStatus: "2",
+                    IsMoveEnable: 1,
                     conveyorStatusList, // 数组形式存储轨道状态
                 };
             });
+            // 恢复当前工单的 ICT 开关状态（生产过的工单取最后一次状态）
+            applyIctSwitchState();
             console.log(lineData.value);
         }
         getStatus();
@@ -629,6 +683,8 @@ const changeOrder = (order: any) => {
     clearAll();
     form.value.LineName = lineName.value;
     form.value.Side = "";
+    // 切换工单后重置 ICT 开关：新工单默认打开，生产过的工单恢复最后一次状态
+    applyIctSwitchState();
     // 根据工单匹配对应的工单组
     const group = groupList.value.find((g: any) => g.Wo === form.value.Order);
     form.value.GroupOrder = group ? group.GroupOrder : "";
@@ -822,6 +878,7 @@ const prepareChangeOverData = () => {
             McId: item.Equipid,
             McName: item.EquipName,
             Action: "Q",
+            IsMoveEnable: item.IsMoveEnable,
         }));
 
     return {
@@ -1266,6 +1323,16 @@ const getDeviceStatus = (device: any) => {
         .qrcode-label,
         .qrcode-hint {
             color: #2e7d32;
+        }
+    }
+
+    // ICT特殊产品版本二维码 - 紫色主题区分
+    .qrcode-wrapper--version {
+        border-color: rgba(126, 87, 194, 0.35);
+
+        .qrcode-label,
+        .qrcode-hint {
+            color: #673ab7;
         }
     }
 

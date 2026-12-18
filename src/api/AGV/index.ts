@@ -166,10 +166,19 @@ export function QueryPointType(data: any) {
   });
 }
 
-// 新增/修改AGV点位类别表
-export function InsertUpdatePointTypeSheet(data: any) {
+// 新增AGV点位类别表
+export function InsertPointTypeSheet(data: any) {
   return request({
-    url: "/api/mes/agv/InsertUpdatePointTypeSheet",
+    url: "/api/mes/agv/InsertPointTypeSheet",
+    method: "post",
+    data,
+  });
+}
+
+// 修改AGV点位类别表
+export function UpdatePointTypeSheet(data: any) {
+  return request({
+    url: "/api/mes/agv/UpdatePointTypeSheet",
     method: "post",
     data,
   });
@@ -202,12 +211,31 @@ export function GetEnablePointType(params?: any) {
   });
 }
 
+// 获取线体下拉数据
+export function GetAgvLineName(data: any = {}) {
+  return request({
+    url: "/api/mes/agv/GetAgvLineName",
+    method: "post",
+    data,
+  });
+}
+
 export { QueryPlateLoaderUnloader, InsertUpdatePlateLoaderUnloader, DeletePlateLoaderUnloader } from './plateLoaderUnloader';
 
 export { AddPlateBaseData, UpdatePlateBaseData, DeletePlateBaseData, QueryPlateBaseData, GetEquipment, GetPoint, GetAllValorLine } from './plateBaseData';
 export { QueryContainerBoxPage } from './containerBox';
 
 export { QueryMagazineOutTaskPage, GetExecutionPoints } from './magazineOutTask';
+
+export {
+  QueryMagazineInventoryWorkOrders,
+  CreateMagazineInventory,
+  QueryMagazineInventoryPlans,
+  GetMagazineInventoryPlanDetail,
+  DispatchMagazineInventory,
+  FinishMagazineInventory,
+  CancelMagazineInventory,
+} from './magazineInventory';
 
 export { QueryAGVTriggerLogPage } from './apiRequestLog';
 

@@ -1,0 +1,55 @@
+import request from "@/request/smtApplyRequest";
+
+// 查询工单组物料平衡列表
+export function QueryWorkOrderBalance(data: any) {
+  return request({
+    url: "/api/WorkOrderBalanceNew/Query",
+    method: "post",
+    data
+  });
+}
+
+// 查询料损明细
+export function QueryWorkOrderBalanceDetails(data: any) {
+  return request({
+    url: "/api/WorkOrderBalanceNew/QueryDetails",
+    method: "post",
+    data
+  });
+}
+
+// 重传自动上传
+export function RetryAutoUpload(data: any) {
+  return request({
+    url: "/api/WorkOrderBalanceNew/RetryAutoUpload",
+    method: "post",
+    data
+  });
+}
+
+// 计算料损
+export function CalculateMaterialLoss(data: any) {
+  return request({
+    url: "/api/WorkOrderBalanceNew/CalculateMaterialLoss",
+    method: "post",
+    data
+  });
+}
+
+// 二次确认料损
+export function ConfirmMaterialLoss(data: any) {
+  return request({
+    url: "/api/WorkOrderBalanceNew/ConfirmMaterialLoss",
+    method: "post",
+    data
+  });
+}
+
+// 下发料损到WMS
+export function SendMaterialLossToWms(data: any) {
+  return request({
+    url: "/api/WorkOrderBalanceNew/SendMaterialLossToWms",
+    method: "post",
+    data
+  });
+}

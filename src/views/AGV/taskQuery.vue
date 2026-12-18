@@ -6,12 +6,12 @@
                     @submit.prevent>
                     <el-form-item :label="t('AGV.taskQuery.taskGuid')" prop="TaskGuid" class="mb-2">
                         <el-input v-model="searchForm.TaskGuid" clearable @clear="handleSearch"
-                            @keyup.enter="handleSearch" style="width: 180px"
+                            @keyup.enter="handleSearch" style="width: 200px"
                             :placeholder="t('AGV.taskQuery.inputTaskGuid')" />
                     </el-form-item>
                     <el-form-item :label="t('AGV.taskQuery.boxNo')" prop="BoxNo" class="mb-2">
                         <el-input v-model="searchForm.BoxNo" clearable @clear="handleSearch"
-                            @keyup.enter="handleSearch" style="width: 180px"
+                            @keyup.enter="handleSearch" style="width: 200px"
                             :placeholder="t('AGV.taskQuery.inputBoxNo')" />
                     </el-form-item>
                     <el-form-item :label="t('AGV.taskQuery.insertDate')" prop="TimeRange" class="mb-2">
@@ -24,24 +24,24 @@
                     </el-form-item>
                     <el-form-item :label="t('AGV.taskQuery.startPoint')" prop="StartPoint" class="mb-2">
                         <el-input v-model="searchForm.StartPoint" clearable @clear="handleSearch"
-                            @keyup.enter="handleSearch" style="width: 180px"
+                            @keyup.enter="handleSearch" style="width: 200px"
                             :placeholder="t('AGV.taskQuery.inputStartPoint')" />
                     </el-form-item>
                     <el-form-item :label="t('AGV.taskQuery.endPoint')" prop="EndPoint" class="mb-2">
                         <el-input v-model="searchForm.EndPoint" clearable @clear="handleSearch"
-                            @keyup.enter="handleSearch" style="width: 180px"
+                            @keyup.enter="handleSearch" style="width: 200px"
                             :placeholder="t('AGV.taskQuery.inputEndPoint')" />
                     </el-form-item>
                     <el-form-item :label="t('AGV.taskQuery.lineName')" prop="LineName" class="mb-2">
                         <el-select v-model="searchForm.LineName" clearable filterable 
-                            style="width: 180px" :placeholder="t('AGV.taskQuery.selectLineName')">
+                            style="width: 200px" :placeholder="t('AGV.taskQuery.selectLineName')">
                             <el-option v-for="(item, idx) in lineList" :key="'ln-' + idx" :label="getLineLabel(item)"
                                 :value="getLineValue(item)" />
                         </el-select>
                     </el-form-item>
                     <el-form-item :label="t('AGV.taskQuery.returnStatus')" prop="ReturnStatusList" class="mb-2">
                         <el-select v-model="searchForm.ReturnStatusList" multiple collapse-tags collapse-tags-tooltip
-                            clearable  style="width: 180px"
+                            clearable  style="width: 200px"
                             :placeholder="t('AGV.taskQuery.selectReturnStatus')">
                             <el-option v-for="item in returnStatusOptions" :key="item.value" :label="t(item.label)"
                                 :value="item.value" />
@@ -287,7 +287,7 @@
 </template>
 
 <script setup lang="ts">
-import { QueryAgvTaskPage, GiveAgvTask, ConfirmAgvTask, GetAllValorLine } from "@/api/AGV/index";
+import { QueryAgvTaskPage, GiveAgvTask, ConfirmAgvTask, GetAgvLineName } from "@/api/AGV/index";
 import { shortcuts1 } from "@/utils/dataMenu";
 import {
     ref,
@@ -341,7 +341,7 @@ const getLineValue = (item: any) => {
 const getLineLabel = (item: any) => getLineValue(item);
 
 const loadLines = () => {
-    GetAllValorLine({}).then((res: any) => {
+    GetAgvLineName({}).then((res: any) => {
         if (res.Data && Array.isArray(res.Data)) {
             lineList.value = res.Data;
         }

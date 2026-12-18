@@ -22,7 +22,9 @@
                     <el-table ref="eltableRef" size="small" :data="displayData" stripe border fit :height="tableHeight"
                         highlight-current-row @row-click="handleRowClick"
                         :header-cell-style="{ backgroundColor: '#006487', color: '#fff' }">
-                        <el-table-column type="index" :label="$t('publicText.index')" width="50" align="center" />
+                        <!-- <el-table-column type="index" :label="$t('publicText.index')" width="50" align="center" /> -->
+                        <el-table-column prop="Step" :label="t('smtSpotCheck.firstBase.step')"
+                            :min-width="getColumnWidth1('Step')" align="center" />
                         <el-table-column prop="Name" :label="t('smtSpotCheck.firstBase.name')"
                             :min-width="getColumnWidth1('Name')" />
                         <el-table-column prop="InspectContent" :label="t('smtSpotCheck.firstBase.inspectContent')"

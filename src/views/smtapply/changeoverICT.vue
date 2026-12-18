@@ -27,7 +27,7 @@
 
                         <el-form-item label="SIDE面">
                             <el-select v-model="form.Side" @change="handleSideChoice" placeholder="选择SIDE"
-                                class="full-width">
+                                class="full-width" disabled>
                                 <el-option v-for="item in sideList" :key="item.sideType" :label="item.sideType"
                                     :value="item.sideType">
                                 </el-option>
@@ -64,20 +64,30 @@
                     </el-form>
 
                     <!-- 二维码区域 -->
-                    <div v-if="form.Code != ''" class="qrcode-section">
+                    <div v-if="form.Code != '' || specialCode != ''" class="qrcode-section">
                         <div class="qrcode-header">
                             <h3>
                                 <el-icon>
                                     <Camera />
                                 </el-icon>
-                                工单二维码
+                                二维码
                             </h3>
                         </div>
-                        <div class="qrcode-wrapper">
-                            <vue-qr :text="form.Code" :margin="5" colorDark="#006487" colorLight="#ffffff"
-                                :logoScale="0.25" :size="200">
-                            </vue-qr>
-                            <div class="qrcode-hint">扫描二维码获取工单</div>
+                        <div class="qrcode-list">
+                            <div v-if="form.Code != ''" class="qrcode-wrapper">
+                                <div class="qrcode-label">工单二维码</div>
+                                <vue-qr :text="form.Code" :margin="5" colorDark="#006487" colorLight="#ffffff"
+                                    :logoScale="0.25" :size="200">
+                                </vue-qr>
+                                <div class="qrcode-hint">{{ form.Code }}</div>
+                            </div>
+                            <div v-if="specialCode != ''" class="qrcode-wrapper qrcode-wrapper--version">
+                                <div class="qrcode-label">ICT特殊产品版本二维码</div>
+                                <vue-qr :text="specialCode" :margin="5" colorDark="#4caf50" colorLight="#ffffff"
+                                    :logoScale="0.25" :size="200">
+                                </vue-qr>
+                                <div class="qrcode-hint">{{ specialCode }}</div>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -369,7 +379,7 @@ const guideCarouselRef = ref(null);
 const form = ref({
     Order: "",
     LineName: "",
-    Side: "",
+    Side: "TOP",
     Product: "",
     Program: "",
     BomVer: "",
@@ -406,6 +416,13 @@ const errorDialogVisible = ref(false);
 // 计算属性
 const filteredDevices = computed(() => {
     return lineData.value.filter((device, index) => showDevice(device, index));
+});
+
+// ICT特殊产品版本二维码内容：工单号去掉 _A 后缀，拼接BOM版本
+const specialCode = computed(() => {
+    const order = (form.value.Order || "").split("_")[0];
+    const ver = form.value.BomVer || "";
+    return order && ver ? `${order}_${ver}` : "";
 });
 
 const isFormValid = computed(() => {
@@ -532,7 +549,7 @@ const getLineList = async () => {
 const changeOrder = (order: any) => {
     clearAll();
     form.value.LineName = lineName.value;
-    form.value.Side = "";
+    form.value.Side = "TOP";
     GetValorChangeLineWoNew({ workOrder: form.value.Order }).then((res: any) => {
         form.value.Product = res.Data.Product;
         form.value.Program = res.Data.Soft;
@@ -540,6 +557,10 @@ const changeOrder = (order: any) => {
         form.value.ProductVer = res.Data.SoftVer;
         form.value.Code = res.Data.Side == "1" ? form.value.Order : "";
         sideCode.value = res.Data.Side;
+        if (res.Data.Side == "2") {
+            const arr = form.value.Order.split("_");
+            form.value.Code = arr[0] + "_TOP_" + arr[1];
+        }
         getStatus();
     });
 };
@@ -989,17 +1010,44 @@ const getDeviceStatus = (device: any) => {
         }
     }
 
+    .qrcode-list {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 20px;
+    }
+
     .qrcode-wrapper {
+        flex: 1 1 0;
+        min-width: 200px;
         text-align: center;
         padding: 25px;
         background: #f8f9fa;
         border-radius: 12px;
         border: 2px dashed rgba(0, 100, 135, 0.2);
 
+        .qrcode-label {
+            margin-bottom: 12px;
+            font-size: 1.05rem;
+            font-weight: 600;
+            color: #006487;
+        }
+
         .qrcode-hint {
             margin-top: 15px;
             color: #7f8c8d;
             font-size: 1rem;
+            word-break: break-all;
+        }
+    }
+
+    // ICT特殊产品版本二维码 - 绿色主题区分
+    .qrcode-wrapper--version {
+        border-color: rgba(76, 175, 80, 0.35);
+
+        .qrcode-label,
+        .qrcode-hint {
+            color: #2e7d32;
         }
     }
 }

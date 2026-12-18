@@ -4,15 +4,15 @@
       <el-form :inline="true" :model="getlistText" class="search-form" @submit.prevent>
         <el-form-item :label="t('wmsInMain.containerManage.pn')">
           <el-input v-model="getlistText.Pn" :placeholder="t('wmsInMain.containerManage.pn')" clearable
-            style="width: 160px" size="small" @keyup.enter="handleSearch" @clear="handleSearch" />
+            style="width: 200px" size="small" @keyup.enter="handleSearch" @clear="handleSearch" />
         </el-form-item>
         <el-form-item :label="t('wmsInMain.containerManage.wo')">
           <el-input v-model="getlistText.Wo" :placeholder="t('wmsInMain.containerManage.wo')" clearable
-            style="width: 160px" size="small" @keyup.enter="handleSearch" @clear="handleSearch" />
+            style="width: 200px" size="small" @keyup.enter="handleSearch" @clear="handleSearch" />
         </el-form-item>
         <el-form-item :label="t('wmsInMain.containerManage.searchPlaceholder')">
           <el-input v-model="getlistText.SearchText" :placeholder="t('wmsInMain.containerManage.searchPlaceholder')"
-            clearable style="width: 160px" size="small" @keyup.enter="handleSearch" @clear="handleSearch" />
+            clearable style="width: 300px" size="small" @keyup.enter="handleSearch" @clear="handleSearch" />
         </el-form-item>
         <el-form-item>
           <el-button type="primary" size="small" @click="handleSearch">{{ t("publicText.query") }}</el-button>

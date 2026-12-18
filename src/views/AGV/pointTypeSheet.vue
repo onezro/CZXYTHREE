@@ -217,11 +217,12 @@
 
 <script setup lang="ts">
 import {
-    InsertUpdatePointTypeSheet,
+    InsertPointTypeSheet,
+    UpdatePointTypeSheet,
     DeletePointTypeSheet,
     QueryPointTypeSheet,
     GetEnablePointType,
-    GetAllValorLine,
+    GetAgvLineName,
 } from "@/api/AGV/index";
 import {
     ref,
@@ -379,7 +380,7 @@ const loadPointTypeOptions = () => {
 };
 
 const loadLineOptions = () => {
-    return GetAllValorLine({}).then((res: any) => {
+    return GetAgvLineName({}).then((res: any) => {
         if (res && Array.isArray(res.Data)) {
             lineOptions.value = res.Data;
         } else {
@@ -477,7 +478,8 @@ const handleSubmit = () => {
             status: String(form.status),
             UserNo: userStore.getUserInfo || "",
         };
-        InsertUpdatePointTypeSheet(params)
+        const submitApi = isEdit.value ? UpdatePointTypeSheet : InsertPointTypeSheet;
+        submitApi(params)
             .then((res: any) => {
                 if (res.Success) {
                     ElMessage.success(isEdit.value ? t("message.editSuccess") : t("message.addSuccess"));
@@ -539,7 +541,7 @@ const handleToggleStatus = (row: any, enabled: boolean) => {
     const targetStatus = enabled ? "0" : "-1";
     if (isStatusEnabled(prevStatus) === enabled) return;
     row._toggleLoading = true;
-    InsertUpdatePointTypeSheet({
+    UpdatePointTypeSheet({
         startpointtype: raw(row.pointtypeID, row.startpointtype, ""),
         endpointtype: raw(row.magazine_pointtypeId, row.endpointtype, ""),
         linelist: parseLineList(row.pointType2),

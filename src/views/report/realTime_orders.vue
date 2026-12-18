@@ -21,7 +21,7 @@
         <el-form-item class="mb-2"
           v-show="getDataText.operationType == 'LD' || getDataText.operationType == 'WLD'">
           <el-select style="width: 200px" v-model="getDataText.lineNumber" :placeholder="t('report.realTimeOrders.queryLine')">
-            <el-option v-for="item in lineType" :key="item.value" :label="item.lable" :value="item.value" />
+            <el-option v-for="item in lineType" :key="item" :label="item" :value="item" />
           </el-select>
         </el-form-item>
         <el-form-item class="mb-2">
@@ -33,62 +33,21 @@
           <el-button type="primary" @click="getData">{{ t('publicText.query') }}</el-button>
         </el-form-item>
       </el-form>
-      <el-table ref="tableRef" :data="pagedTableData" :height="tableHeight" border stripe size="small" style="width: 100%">
-        <el-table-column align="center" prop="OrderName" :label="t('report.realTimeOrders.workOrder')"
+      <el-tabs v-model="activeBoardType" class="board-tabs">
+        <el-tab-pane :label="`${t('report.realTimeOrders.singleBoard')} (${singleRows.length})`" name="single" />
+        <el-tab-pane :label="`${t('report.realTimeOrders.doubleBoard')} (${doubleRows.length})`" name="double" />
+      </el-tabs>
+      <el-table ref="tableRef" :data="pagedTableData" :height="tableHeight" border stripe size="small" style="width: 100%"
+        :header-cell-style="{ backgroundColor: '#006487', color: '#fff' }">
+        <el-table-column align="center" prop="OrderName" fixed :label="t('report.realTimeOrders.workOrder')"
           :min-width="getColumnWidth('OrderName')" />
-        <el-table-column align="center" prop="Laser-Bot" label="Laser-Bot" :min-width="getColumnWidth('Laser-Bot')" />
-        <el-table-column align="center" prop="DEK-Bot" label="DEK-Bot" :min-width="getColumnWidth('DEK-Bot')" />
-        <el-table-column align="center" prop="SPI-Bot" label="SPI-Bot" :min-width="getColumnWidth('SPI-Bot')" />
-        <el-table-column align="center" prop="NPM-Bot" label="NPM-Bot" :min-width="getColumnWidth('NPM-Bot')" />
-        <el-table-column align="center" prop="AOI-1-Bot" label="AOI-1-Bot" :min-width="getColumnWidth('AOI-1-Bot')" />
-        <el-table-column align="center" prop="Reflow-Bot" label="Reflow-Bot" :min-width="getColumnWidth('Reflow-Bot')" />
-        <el-table-column align="center" prop="AOI-2-Bot" label="AOI-2-Bot" :min-width="getColumnWidth('AOI-2-Bot')" />
-        <el-table-column align="center" prop="ICT-Bot" label="ICT-Bot" :min-width="getColumnWidth('ICT-Bot')" />
-        <el-table-column align="center" label="Laser-Top" :min-width="getColumnWidth('Laser-Top')">
-          <template #default="scope">
-            {{ scope.row['Laser-Top'] ? scope.row['Laser-Top'] : scope.row['Laser'] }}
-          </template>
-        </el-table-column>
-        <el-table-column align="center" label="DEK-Top" :min-width="getColumnWidth('DEK-Top')">
-          <template #default="scope">
-            {{ scope.row['DEK-Top'] ? scope.row['DEK-Top'] : scope.row['DEK'] }}
-          </template>
-        </el-table-column>
-        <el-table-column align="center" label="SPI-Top" :min-width="getColumnWidth('SPI-Top')">
-          <template #default="scope">
-            {{ scope.row['SPI-Top'] ? scope.row['SPI-Top'] : scope.row['SPI'] }}
-          </template>
-        </el-table-column>
-        <el-table-column align="center" label="NPM-TOP" :min-width="getColumnWidth('NPM-TOP')">
-          <template #default="scope">
-            {{ scope.row['NPM-Top'] ? scope.row['NPM-Top'] : scope.row['NPM'] }}
-          </template>
-        </el-table-column>
-        <el-table-column align="center" label="AOI-1-Top" :min-width="getColumnWidth('AOI-1-Top')">
-          <template #default="scope">
-            {{ scope.row['AOI-1-Top'] ? scope.row['AOI-1-Top'] : scope.row['AOI'] }}
-          </template>
-        </el-table-column>
-        <el-table-column align="center" label="Reflow-Top" :min-width="getColumnWidth('Reflow-Top')">
-          <template #default="scope">
-            {{ scope.row['Reflow-Top'] ? scope.row['Reflow-Top'] : scope.row['Reflow'] }}
-          </template>
-        </el-table-column>
-        <el-table-column align="center" label="AOI-2-Top" :min-width="getColumnWidth('AOI-2-Top')">
-          <template #default="scope">
-            {{ scope.row['AOI-2-Top'] ? scope.row['AOI-2-Top'] : scope.row['AOI-2'] }}
-          </template>
-        </el-table-column>
-        <el-table-column align="center" label="ICT-Top" :min-width="getColumnWidth('ICT-Top')">
-          <template #default="scope">
-            {{ scope.row['ICT-Top'] ? scope.row['ICT-Top'] : scope.row['ICT'] }}
-          </template>
-        </el-table-column>
+        <el-table-column v-for="col in dynamicColumns" :key="col" align="center" :prop="col" :label="col"
+          :min-width="getColumnWidth(col)" />
       </el-table>
       <div class="block" style="margin-top: 8px">
         <el-pagination background :size="'small'" @size-change="handleSizeChange" @current-change="handleCurrentChange"
-          :current-page="currentPage" :page-size="pageSize" :page-sizes="[5, 10, 20, 50, 100]"
-          layout="total,sizes, prev, pager, next, jumper" :total="tableData1.length" />
+          :current-page="currentPage" :page-size="pageSize" :page-sizes="[20, 50, 100, 200]"
+          layout="total,sizes, prev, pager, next, jumper" :total="activeRows.length" />
       </div>
     </el-card>
   </div>
@@ -96,19 +55,23 @@
 
 <script setup lang="ts">
 import { XY_PCBAHisQTYControl } from "@/api/report/index";
+import { GetAllValorLine } from "@/api/smtApply/changeover";
 import { useTableColumnWidth } from "@/hooks/useTableColumnWidth";
+import { useTableHeight } from "@/hooks/useTableHeight";
+import { isDoubleSideRow, sortOperationNames } from "@/utils/operationSort";
 import { useI18n } from "vue-i18n";
 import { ElLoading, ElMessageBox, ElMessage } from "element-plus";
-import { ref, reactive, computed, watch, onMounted, nextTick } from "vue";
+import { ref, reactive, computed, watch, onMounted } from "vue";
 
 const { t } = useI18n();
 
 const tableRef = ref();
-const tableHeight = ref(0);
-const tableData1 = ref<any[]>([]);
+const processedRows = ref<any[]>([]);
 const tableData = ref<any[]>([]);
+const activeBoardType = ref<"single" | "double">("single");
+const { tableHeight } = useTableHeight(tableRef, { minHeight: 200 });
 const currentPage = ref(1);
-const pageSize = ref(10);
+const pageSize = ref(20);
 const value1 = ref<any[]>([]);
 const qtyType = ref("all");
 let loadingInstance: any = null;
@@ -131,15 +94,7 @@ const selectType = [
   { lable: t("report.realTimeOrders.woLineTime"), value: "WLD" },
 ];
 
-const lineType = [
-  { lable: "Line1", value: "Line1" },
-  { lable: "Line2", value: "Line2" },
-  { lable: "Line3", value: "Line3" },
-  { lable: "Line4", value: "Line4" },
-  { lable: "Line5", value: "Line5" },
-  { lable: "Line6", value: "Line6" },
-  { lable: "Line7", value: "Line7" },
-];
+const lineType = ref<string[]>([]);
 
 const qtyList = [
   { lable: t("report.realTimeOrders.totalCount"), value: "all" },
@@ -147,12 +102,25 @@ const qtyList = [
   { lable: t("report.realTimeOrders.failCount"), value: "fail" },
 ];
 
-const { getColumnWidth } = useTableColumnWidth(tableRef, tableData1);
+const singleRows = computed(() => processedRows.value.filter((row) => !isDoubleSideRow(row)));
+const doubleRows = computed(() => processedRows.value.filter((row) => isDoubleSideRow(row)));
+const activeRows = computed(() => (activeBoardType.value === "single" ? singleRows.value : doubleRows.value));
+const dynamicColumns = computed(() => {
+  const operationSet = new Set<string>();
+  activeRows.value.forEach((row) => {
+    Object.keys(row).forEach((key) => {
+      if (key !== "OrderName") operationSet.add(key);
+    });
+  });
+  return sortOperationNames(Array.from(operationSet));
+});
+
+const { getColumnWidth } = useTableColumnWidth(tableRef, activeRows);
 
 const pagedTableData = computed(() => {
   const start = (currentPage.value - 1) * pageSize.value;
   const end = start + pageSize.value;
-  return tableData1.value.slice(start, end);
+  return activeRows.value.slice(start, end);
 });
 
 const disabledDate = (time: Date) => {
@@ -171,41 +139,62 @@ const endLoading = () => {
   loadingInstance?.close();
 };
 
+const getOrderNumbers = (orderName: unknown): number[] =>
+  (String(orderName ?? "").match(/\d+/g) || []).map(Number);
+
 const dataProse = (data: any[], type: string) => {
-  const arr: any[] = [];
+  const rowMap = new Map<unknown, any>();
   data.forEach((item: any) => {
-    const index = arr.findIndex((wo: any) => wo.OrderName == item.OrderName);
-    if (index > -1) {
-      arr[index][item.OperationName] = item[type];
-    } else {
-      arr.push({
-        OrderName: item.OrderName,
-        [item.OperationName]: item[type],
-      });
+    const { OrderName, OperationName } = item;
+    let row = rowMap.get(OrderName);
+    if (!row) {
+      row = { OrderName };
+      rowMap.set(OrderName, row);
+    }
+    if (OperationName) {
+      row[OperationName] = item[type];
     }
   });
-  arr.sort((a: any, b: any) => {
-    const aTime = a.OrderName.match(/\d+/g);
-    const bTime = b.OrderName.match(/\d+/g);
-    return aTime - bTime;
+  return Array.from(rowMap.values()).sort((a: any, b: any) => {
+    const aNums = getOrderNumbers(a.OrderName);
+    const bNums = getOrderNumbers(b.OrderName);
+    const len = Math.max(aNums.length, bNums.length);
+    for (let i = 0; i < len; i++) {
+      const diff = (aNums[i] ?? 0) - (bNums[i] ?? 0);
+      if (diff !== 0) return diff;
+    }
+    return String(a.OrderName ?? "").localeCompare(String(b.OrderName ?? ""));
   });
-  return arr;
+};
+
+const applyRows = (rows: any[]) => {
+  processedRows.value = rows;
+  const hasSingle = rows.some((row) => !isDoubleSideRow(row));
+  const hasDouble = rows.some((row) => isDoubleSideRow(row));
+  if (activeBoardType.value === "single" && !hasSingle && hasDouble) {
+    activeBoardType.value = "double";
+  } else if (activeBoardType.value === "double" && !hasDouble && hasSingle) {
+    activeBoardType.value = "single";
+  }
 };
 
 const getData = () => {
   XY_PCBAHisQTYControl(getDataText).then((res: any) => {
     if (res.Success) {
-      tableData.value = res.Data;
+      currentPage.value = 1;
+      tableData.value = Array.isArray(res.Data) ? res.Data : [];
       if (qtyType.value == "all") {
-        tableData1.value = dataProse(tableData.value, "sns");
+        applyRows(dataProse(tableData.value, "sns"));
       } else if (qtyType.value == "pass") {
-        tableData1.value = dataProse(tableData.value, "sns2");
+        applyRows(dataProse(tableData.value, "sns2"));
       } else if (qtyType.value == "fail") {
-        tableData1.value = dataProse(tableData.value, "sns3");
+        applyRows(dataProse(tableData.value, "sns3"));
+      } else {
+        applyRows(dataProse(tableData.value, "sns"));
       }
-    
     } else {
       tableData.value = [];
+      processedRows.value = [];
       ElMessage.error(res.Message);
     }
   });
@@ -213,13 +202,17 @@ const getData = () => {
 
 const qtyChange = (value: string) => {
   if (value == "all") {
-    tableData1.value = dataProse(tableData.value, "sns");
+    applyRows(dataProse(tableData.value, "sns"));
   } else if (value == "pass") {
-    tableData1.value = dataProse(tableData.value, "sns2");
+    applyRows(dataProse(tableData.value, "sns2"));
   } else if (value == "fail") {
-    tableData1.value = dataProse(tableData.value, "sns3");
+    applyRows(dataProse(tableData.value, "sns3"));
   }
 };
+
+watch(activeBoardType, () => {
+  currentPage.value = 1;
+});
 
 const handleSizeChange = (val: number) => {
   currentPage.value = 1;
@@ -229,6 +222,21 @@ const handleSizeChange = (val: number) => {
 const handleCurrentChange = (val: number) => {
   currentPage.value = val;
 };
+
+const getLineList = () => {
+  GetAllValorLine({}).then((res: any) => {
+    lineType.value =
+      res && res.Success && Array.isArray(res.Data)
+        ? res.Data.map((item: any) => item.line).filter(Boolean)
+        : [];
+  }).catch(() => {
+    lineType.value = [];
+  });
+};
+
+onMounted(() => {
+  getLineList();
+});
 
 watch(value1, (value) => {
   if (value && value.length > 0) {
@@ -248,16 +256,13 @@ watch(() => getDataText.operationType, (newValue, oldValue) => {
     getDataText.fixedint = 0;
   }
 });
-
-onMounted(() => {
-  nextTick(() => {
-    tableHeight.value = window.innerHeight - 190;
-  });
-});
 </script>
 
 <style lang="scss" scoped>
 .smtinstpro {
   padding: 8px;
+  .board-tabs {
+    margin-bottom: 4px;
+  }
 }
 </style>

@@ -75,8 +75,9 @@
                 </el-form-item>
             </el-form>
 
-            <el-table :data="pagedData" ref="eltableRef" size="small" :style="{ width: '100%' }" :height="tableHeight"
-                :tooltip-effect="'dark'" border fit highlight-current-row  :header-cell-style="{ backgroundColor: '#006487', color: '#fff' }">
+            <el-table  :data="tableData" ref="eltableRef" size="small" :style="{ width: '100%' }"
+                :height="tableHeight" :tooltip-effect="'dark'" border fit highlight-current-row
+                :header-cell-style="{ backgroundColor: '#006487', color: '#fff' }">
                 <el-table-column type="index" align="center" fixed :label="$t('publicText.index')" width="50">
                     <template #default="scope">
                         <span>{{ scope.$index + getForm.PageSize * (getForm.PageIndex - 1) + 1 }}</span>
@@ -172,7 +173,7 @@
 
 <script setup lang="ts">
 import { QueryMaterialReceiveList } from "@/api/incomingManage/inventoryCheck";
-import { ref, reactive, computed, nextTick, onMounted, onBeforeUnmount } from "vue";
+import { ref, reactive, nextTick, onMounted, onBeforeUnmount } from "vue";
 import { ElMessage } from "element-plus";
 import dayjs from "dayjs";
 import { useTableColumnWidth } from '@/hooks/useTableColumnWidth';
@@ -201,12 +202,7 @@ const getForm = reactive({
     rack: "",
 });
 
-const total = computed(() => tableData.value.length);
-
-const pagedData = computed(() => {
-    const start = (getForm.PageIndex - 1) * getForm.PageSize;
-    return tableData.value.slice(start, start + getForm.PageSize);
-});
+const total = ref(0);
 
 const formatCell = (_row: any, _column: any, cellValue: any) => {
     return cellValue === null || cellValue === undefined || cellValue === "" ? "--" : cellValue;
@@ -214,39 +210,43 @@ const formatCell = (_row: any, _column: any, cellValue: any) => {
 
 const getData = () => {
     loading.value = true;
-    const params: any = {};
-    if (getForm.reel_id) params.reel_id = getForm.reel_id;
-    if (getForm.material_pn) params.material_pn = getForm.material_pn;
-    if (getForm.work_order) params.work_order = getForm.work_order;
-    if (getForm.box_sn) params.box_sn = getForm.box_sn;
-    if (getForm.preparation_no) params.preparation_no = getForm.preparation_no;
-    if (getForm.bid_no) params.bid_no = getForm.bid_no;
-    if (getForm.supperlier) params.supperlier = getForm.supperlier;
-    if (getForm.production_date) params.production_date = getForm.production_date;
-    if (getForm.in_ori) params.in_ori = getForm.in_ori;
-    if (getForm.out_ori) params.out_ori = getForm.out_ori;
-    if (getForm.is_first !== "" && getForm.is_first !== null && getForm.is_first !== undefined) {
-        params.is_first = getForm.is_first;
-    }
-    if (getForm.group_order) params.group_order = getForm.group_order;
-    if (getForm.rack) params.rack = getForm.rack;
+    const params: any = {
+        reel_id: getForm.reel_id,
+        material_pn: getForm.material_pn,
+        work_order: getForm.work_order,
+        box_sn: getForm.box_sn,
+        preparation_no: getForm.preparation_no,
+        bid_no: getForm.bid_no,
+        supperlier: getForm.supperlier,
+        production_date: getForm.production_date || null,
+        in_ori: getForm.in_ori,
+        out_ori: getForm.out_ori,
+        is_first: getForm.is_first === "" || getForm.is_first === null || getForm.is_first === undefined
+            ? null
+            : Number(getForm.is_first),
+        group_order: getForm.group_order,
+        rack: getForm.rack,
+        pageIndex: getForm.PageIndex,
+        pageSize: getForm.PageSize,
+    };
     QueryMaterialReceiveList(params).then((res: any) => {
         if (res.Success) {
-            if (res.Data && Array.isArray(res.Data)) {
-                tableData.value = res.Data.map((item: any) => ({
-                    ...item,
-                    creater_time: item.creater_time ? dayjs(item.creater_time).format("YYYY-MM-DD HH:mm:ss") : "",
-                    updatetime: item.updatetime ? dayjs(item.updatetime).format("YYYY-MM-DD HH:mm:ss") : "",
-                }));
-            } else {
-                tableData.value = [];
-            }
+            const data = res.Data || {};
+            total.value = data.total || 0;
+            tableData.value = (data.rows || []).map((item: any) => ({
+                ...item,
+                production_date: item.production_date ? dayjs(item.production_date).format("YYYY-MM-DD") : "",
+                creater_time: item.creater_time ? dayjs(item.creater_time).format("YYYY-MM-DD HH:mm:ss") : "",
+                updatetime: item.updatetime ? dayjs(item.updatetime).format("YYYY-MM-DD HH:mm:ss") : "",
+            }));
         } else {
             ElMessage.error(res.Message || "查询失败");
+            total.value = 0;
             tableData.value = [];
         }
     }).catch(() => {
         ElMessage.error("查询失败");
+        total.value = 0;
         tableData.value = [];
     }).finally(() => {
         loading.value = false;
@@ -278,9 +278,12 @@ const handleReset = () => {
 
 const handleSizeChange = (val: number) => {
     getForm.PageSize = val;
+    getForm.PageIndex = 1;
+    getData();
 };
 const handleCurrentChange = (val: number) => {
     getForm.PageIndex = val;
+    getData();
 };
 
 const { getColumnWidth } = useTableColumnWidth(eltableRef, tableData, {

@@ -98,3 +98,12 @@ export function QueryBomChangeRecord(data: any) {
     data,
   });
 }
+
+// 物料收料操作日志查询
+export function QueryMaterialReceiveOperationLog(data: any) {
+  return request({
+    url: "/api/iqc/QueryMaterialReceiveOperationLog",
+    method: "post",
+    data,
+  });
+}

@@ -1,0 +1,630 @@
+<template>
+  <div class="p-2 fill-page">
+    <el-card shadow="always" :body-style="{ padding: '8px' }">
+      <el-form ref="formRef" :inline="true" size="small" @submit.prevent>
+        <el-form-item :label="t('Scheduling.WorkOrderIssue.groupOrder')" class="mb-2">
+          <el-input v-model="getForm.group_order" :placeholder="t('Scheduling.WorkOrderIssue.pleaseInputGroupOrder')"
+            clearable @clear="queryList" @keyup.enter="queryList" style="width: 200px" />
+        </el-form-item>
+        <el-form-item :label="t('Scheduling.WorkOrderIssue.ncOrderLine')" class="mb-2">
+          <el-input v-model="getForm.nc_order_line" :placeholder="t('Scheduling.WorkOrderIssue.ncOrderLine')" clearable
+            @clear="queryList" @keyup.enter="queryList" style="width: 200px" />
+        </el-form-item>
+        <el-form-item class="mb-2">
+          <el-date-picker v-model="dateRange" type="datetimerange" range-separator="至" start-placeholder="开始日期"
+            end-placeholder="结束日期" value-format="YYYY-MM-DD HH:mm:ss" :shortcuts="pickerOptions.shortcuts"
+            :default-time="[new Date(2000, 1, 1, 0, 0, 0), new Date(2000, 1, 1, 23, 59, 59)]" :clearable="false"
+            @change="handleDateRangeChange" />
+        </el-form-item>
+        <el-form-item class="mb-2">
+          <el-button type="primary" @click="queryList">{{ t('publicText.query') }}</el-button>
+        </el-form-item>
+        <el-form-item class="mb-2">
+          <el-button @click="resetQuery">{{ t('publicText.reset') }}</el-button>
+        </el-form-item>
+      </el-form>
+
+      <!-- 上下可拖拽：工单组列表 / 明细（料损明细） -->
+      <split-pane-vertical ref="splitRef" :style="{ height: contentHeight + 'px' }" :min-size="150">
+        <template #top>
+          <div class="pane-body">
+            <div class="pane-table">
+              <el-table v-loading="listLoading" :data="listPaged" size="small" :style="{ width: '100%' }"
+                height="100%" :tooltip-effect="'dark'" border fit ref="tableRef"
+                :header-cell-style="{ backgroundColor: '#006487', color: '#fff' }" highlight-current-row
+                @row-click="handleRowClick">
+                <el-table-column type="index" align="center" fixed :label="t('publicText.index')" width="50">
+                  <template #default="scope">
+                    <span>{{ (getForm.PageIndex - 1) * getForm.PageSize + scope.$index + 1 }}</span>
+                  </template>
+                </el-table-column>
+                <el-table-column :label="t('Scheduling.WorkOrderIssue.groupOrder')" prop="group_order"
+                  :min-width="getColumnWidth('group_order')" show-overflow-tooltip />
+                <el-table-column :label="t('Scheduling.WorkOrderIssue.ncOrderLine')" prop="nc_order_line"
+                  :min-width="getColumnWidth('nc_order_line')" show-overflow-tooltip />
+                <el-table-column :label="t('Scheduling.WorkOrderIssue.autoUploadStatus')" prop="auto_upload_status_name"
+                  :min-width="getColumnWidth('auto_upload_status_name')" align="center">
+                  <template #default="{ row }">
+                    <el-tooltip v-if="row.auto_upload_status === 0 && row.upload_message" :content="row.upload_message"
+                      placement="top">
+                      <el-tag type="danger" size="small">
+                        {{ row.auto_upload_status_name || t('publicText.failure') }}
+                      </el-tag>
+                    </el-tooltip>
+                    <el-tag v-else :type="row.auto_upload_status === 1 ? 'success' : 'danger'" size="small">
+                      {{ row.auto_upload_status_name || '-' }}
+                    </el-tag>
+                  </template>
+                </el-table-column>
+                <el-table-column :label="t('Scheduling.WorkOrderIssue.lossStatus')" prop="loss_status_name"
+                  :min-width="getColumnWidth('loss_status_name')" align="center">
+                  <template #default="{ row }">
+                    <el-tag :type="row.loss_status === 1 ? 'success' : 'warning'" size="small">
+                      {{ row.loss_status_name || '-' }}
+                    </el-tag>
+                  </template>
+                </el-table-column>
+                <el-table-column :label="t('Scheduling.WorkOrderIssue.wmsSendStatus')" prop="wms_send_status_name"
+                  :min-width="getColumnWidth('wms_send_status_name')" align="center">
+                  <template #default="{ row }">
+                    <el-tag :type="row.wms_send_status === 1 ? 'success' : 'info'" size="small">
+                      {{ row.wms_send_status_name || '-' }}
+                    </el-tag>
+                  </template>
+                </el-table-column>
+                <el-table-column :label="t('Scheduling.WorkOrderIssue.planStartTime')" prop="start_date"
+                  :min-width="getColumnWidth('start_date')" show-overflow-tooltip>
+                  <template #default="{ row }">
+                    {{ formatDate(row.start_date) }}
+                  </template>
+                </el-table-column>
+                <el-table-column :label="t('Scheduling.WorkOrderIssue.planEndTime')" prop="end_date"
+                  :min-width="getColumnWidth('end_date')" show-overflow-tooltip>
+                  <template #default="{ row }">
+                    {{ formatDate(row.end_date) }}
+                  </template>
+                </el-table-column>
+                <el-table-column :label="t('Scheduling.WorkOrderIssue.deductTime')" prop="deduct_time"
+                  :min-width="getColumnWidth('deduct_time')" show-overflow-tooltip>
+                  <template #default="{ row }">
+                    {{ formatDate(row.deduct_time) }}
+                  </template>
+                </el-table-column>
+                <el-table-column :label="t('Scheduling.WorkOrderIssue.operatorName')" prop="operator_name"
+                  :min-width="getColumnWidth('operator_name')" show-overflow-tooltip />
+                <el-table-column :label="t('Scheduling.WorkOrderIssue.operateTime')" prop="operate_time"
+                  :min-width="getColumnWidth('operate_time')" show-overflow-tooltip>
+                  <template #default="{ row }">
+                    {{ formatDate(row.operate_time) }}
+                  </template>
+                </el-table-column>
+                <el-table-column :label="t('publicText.operation')" fixed="right" width="380" align="center">
+                  <template #default="{ row }">
+                    <el-button type="danger" size="small" :disabled="!row.can_retry"
+                      @click.stop="handleRetry(row)">
+                      {{ t('Scheduling.WorkOrderIssue.retry') }}
+                    </el-button>
+                    <el-button type="primary" size="small" :disabled="!row.can_calculate"
+                      @click.stop="handleCalculateLoss(row)">
+                      {{ t('Scheduling.WorkOrderIssue.calculateLoss') }}
+                    </el-button>
+                    <el-button type="warning" size="small" :disabled="!row.can_confirm"
+                      @click.stop="handleConfirmLoss(row)">
+                      {{ t('Scheduling.WorkOrderIssue.confirmLoss') }}
+                    </el-button>
+                    <el-button type="success" size="small" :disabled="!row.can_send_wms"
+                      @click.stop="handleSendWms(row)">
+                      {{ t('Scheduling.WorkOrderIssue.sendWms') }}
+                    </el-button>
+                  </template>
+                </el-table-column>
+                <template #empty>
+                  <div class="flex items-center justify-center h-100%">
+                    <el-empty />
+                  </div>
+                </template>
+              </el-table>
+            </div>
+            <div class="pane-pagination">
+              <el-pagination :size="'small'" background @size-change="handleSizeChange"
+                @current-change="handleCurrentChange" :pager-count="5" :current-page="getForm.PageIndex"
+                :page-size="getForm.PageSize" :page-sizes="[30, 50, 100, 200, 300]"
+                layout="total,sizes, prev, pager, next" :total="total">
+              </el-pagination>
+            </div>
+          </div>
+        </template>
+
+        <template #bottom>
+          <div class="pane-body">
+            <!-- 下表格：详情（料损明细） -->
+            <div class="detail-header">
+              <span>{{ t('Scheduling.WorkOrderIssue.balanceDialogTitle') }}
+                <template v-if="currentRow.group_order">: {{ currentRow.group_order }}</template>
+              </span>
+              <span v-if="detailMessage" class="detail-message">{{ detailMessage }}</span>
+            </div>
+            <div class="pane-table">
+              <el-table v-loading="detailLoading" :data="detailPaged" size="small" :style="{ width: '100%' }"
+                height="100%" :tooltip-effect="'dark'" border fit :row-class-name="detailRowClassName"
+                :header-cell-style="{ backgroundColor: '#006487', color: '#fff' }">
+                <el-table-column type="index" align="center" fixed :label="t('publicText.index')" width="50">
+                  <template #default="scope">
+                    {{ scope.$index + (detailPage.PageIndex - 1) * detailPage.PageSize + 1 }}
+                  </template>
+                </el-table-column>
+                <el-table-column :label="t('Scheduling.WorkOrderIssue.materialPn')" prop="material_pn" min-width="140"
+                  show-overflow-tooltip />
+                <el-table-column :label="t('Scheduling.WorkOrderIssue.materialName')" prop="material_name"
+                  min-width="160" show-overflow-tooltip />
+                <el-table-column :label="t('Scheduling.WorkOrderIssue.materialDesc')" prop="material_desc"
+                  min-width="180" show-overflow-tooltip />
+                <el-table-column :label="t('Scheduling.WorkOrderIssue.issueQty')" prop="issue_qty" min-width="100"
+                  align="right">
+                  <template #default="{ row }">
+                    {{ row.issue_qty ?? 0 }}
+                  </template>
+                </el-table-column>
+                <el-table-column :label="t('Scheduling.WorkOrderIssue.bomDemandQty')" prop="bom_demand_qty"
+                  min-width="110" align="right">
+                  <template #default="{ row }">
+                    {{ row.bom_demand_qty ?? 0 }}
+                  </template>
+                </el-table-column>
+                <el-table-column :label="t('Scheduling.WorkOrderIssue.expectedReturnQty')" prop="expected_return_qty"
+                  min-width="110" align="right">
+                  <template #default="{ row }">
+                    {{ row.expected_return_qty ?? 0 }}
+                  </template>
+                </el-table-column>
+                <el-table-column :label="t('Scheduling.WorkOrderIssue.actualReturnQty')" prop="actual_return_qty"
+                  min-width="120" align="right">
+                  <template #default="{ row }">
+                    {{ row.actual_return_qty ?? 0 }}
+                  </template>
+                </el-table-column>
+                <el-table-column :label="t('Scheduling.WorkOrderIssue.overReturnQty')" prop="over_return_qty"
+                  min-width="110" align="right">
+                  <template #default="{ row }">
+                    {{ row.over_return_qty ?? 0 }}
+                  </template>
+                </el-table-column>
+                <el-table-column :label="t('Scheduling.WorkOrderIssue.shortReturnQty')" prop="short_return_qty"
+                  min-width="110" align="right">
+                  <template #default="{ row }">
+                    <span :class="{ 'short-return-highlight': row.short_return_highlight }">
+                      {{ row.short_return_qty ?? 0 }}
+                    </span>
+                  </template>
+                </el-table-column>
+                <el-table-column :label="t('Scheduling.WorkOrderIssue.theoreticalLossRate')" prop="theoretical_loss_qty"
+                  min-width="120" align="right">
+                  <template #default="{ row }">
+                    {{ row.theoretical_loss_qty ?? 0 }}
+                  </template>
+                </el-table-column>
+                <el-table-column :label="t('Scheduling.WorkOrderIssue.actualLossRate')" prop="actual_loss_qty"
+                  min-width="110" align="right">
+                  <template #default="{ row }">
+                    {{ formatLossPercent(row.actual_loss_qty) }}
+                  </template>
+                </el-table-column>
+                <template #empty>
+                  <div class="flex items-center justify-center h-100%">
+                    <el-empty />
+                  </div>
+                </template>
+              </el-table>
+            </div>
+            <div class="pane-pagination">
+              <el-pagination :size="'small'" background @size-change="handleDetailSizeChange"
+                @current-change="handleDetailCurrentChange" :pager-count="5" :current-page="detailPage.PageIndex"
+                :page-size="detailPage.PageSize" :page-sizes="[20, 50, 100, 200]"
+                layout="total,sizes, prev, pager, next" :total="balanceData.length" />
+            </div>
+          </div>
+        </template>
+      </split-pane-vertical>
+    </el-card>
+  </div>
+</template>
+
+<script setup lang="ts">
+import {
+  QueryWorkOrderBalance,
+  QueryWorkOrderBalanceDetails,
+  RetryAutoUpload,
+  CalculateMaterialLoss,
+  ConfirmMaterialLoss,
+  SendMaterialLossToWms,
+} from "@/api/Scheduling/WorkOrderIssue";
+import { useTableColumnWidth } from "@/hooks/useTableColumnWidth";
+import { useFillHeight } from "@/hooks/useFillHeight";
+import SplitPaneVertical from "@/components/splitPaneVertical/index.vue";
+import { ref, reactive, onMounted, computed } from "vue";
+import { ElMessage, ElMessageBox } from "element-plus";
+import { useUserStoreWithOut } from "@/stores/modules/user";
+import dayjs from "dayjs";
+import { useI18n } from "vue-i18n";
+import { shortcuts, setTodayDate } from "@/utils/dataMenu";
+
+const userStore = useUserStoreWithOut();
+const { t } = useI18n();
+const tableRef = ref();
+const splitRef = ref();
+const { height: contentHeight } = useFillHeight(splitRef);
+
+const listLoading = ref(false);
+const tableData = ref<any[]>([]);
+const total = ref(0);
+const currentRow = reactive<any>({});
+
+const getForm = reactive({
+  PageIndex: 1,
+  PageSize: 50,
+  group_order: '',
+  nc_order_line: '',
+  start_date: '',
+  end_date: '',
+});
+
+const dateRange = ref<string[]>([]);
+const pickerOptions = { shortcuts };
+
+const getTodayRange = () => [`${setTodayDate()} 00:00:00`, `${setTodayDate()} 23:59:59`];
+
+const handleDateRangeChange = (val: string[]) => {
+  if (val && val.length === 2) {
+    getForm.start_date = val[0];
+    getForm.end_date = val[1];
+  }
+};
+
+const listPaged = computed(() => {
+  const start = (getForm.PageIndex - 1) * getForm.PageSize;
+  return tableData.value.slice(start, start + getForm.PageSize);
+});
+
+const { getColumnWidth } = useTableColumnWidth(tableRef, tableData, {
+  excludeLabels: [t('publicText.index'), t('publicText.operation')],
+  excludeTypes: ['index']
+});
+
+const formatDate = (val: any) => {
+  if (!val) return "";
+  if (typeof val === "string" && val.startsWith("1900-01-01")) return "";
+  return dayjs(val).format("YYYY-MM-DD HH:mm:ss");
+};
+
+// 实际损耗为百分比数值，拼接 % 展示
+const formatLossPercent = (val: any) => {
+  if (val === null || val === undefined || val === "") return "-";
+  if (typeof val === "string" && val.includes("%")) return val;
+  const num = Number(val);
+  if (Number.isNaN(num)) return val;
+  return `${Math.round(num * 100) / 100}%`;
+};
+
+// 明细：料损明细（页面下方表格）
+const detailLoading = ref(false);
+const balanceData = ref<any[]>([]);
+const detailMessage = ref("");
+const detailPage = reactive({ PageIndex: 1, PageSize: 20 });
+const detailPaged = computed(() => {
+  const start = (detailPage.PageIndex - 1) * detailPage.PageSize;
+  return balanceData.value.slice(start, start + detailPage.PageSize);
+});
+
+// 领料小于BOM需求时后端返回 row_red，整行标红
+const detailRowClassName = ({ row }: any) => (row?.row_red ? "row-red" : "");
+
+const handleDetailSizeChange = (val: number) => {
+  detailPage.PageSize = val;
+  detailPage.PageIndex = 1;
+};
+
+const handleDetailCurrentChange = (val: number) => {
+  detailPage.PageIndex = val;
+};
+
+const queryDetail = (group_order: string) => {
+  if (!group_order) {
+    balanceData.value = [];
+    detailMessage.value = "";
+    return;
+  }
+  detailLoading.value = true;
+  detailPage.PageIndex = 1;
+  QueryWorkOrderBalanceDetails({ group_order })
+    .then((res: any) => {
+      if (res.Success && Array.isArray(res.Data)) {
+        balanceData.value = res.Data;
+        detailMessage.value = res.Data.length ? "" : (res.Message || "");
+      } else {
+        balanceData.value = [];
+        detailMessage.value = res.Message || "";
+      }
+    })
+    .catch(() => {
+      balanceData.value = [];
+      detailMessage.value = "";
+    })
+    .finally(() => {
+      detailLoading.value = false;
+    });
+};
+
+const clearDetail = () => {
+  Object.keys(currentRow).forEach(k => delete currentRow[k]);
+  balanceData.value = [];
+  detailMessage.value = "";
+  detailPage.PageIndex = 1;
+};
+
+const handleRowClick = (row: any) => {
+  Object.keys(currentRow).forEach(k => delete currentRow[k]);
+  Object.assign(currentRow, row);
+  queryDetail(row.group_order);
+};
+
+const queryList = () => {
+  listLoading.value = true;
+  QueryWorkOrderBalance({
+    group_order: getForm.group_order || "",
+    nc_order_line: getForm.nc_order_line || "",
+    start_date: getForm.start_date || null,
+    end_date: getForm.end_date || null,
+  })
+    .then((res: any) => {
+      if (res.Success && Array.isArray(res.Data)) {
+        tableData.value = res.Data;
+        total.value = res.Data.length;
+      } else {
+        tableData.value = [];
+        total.value = 0;
+      }
+      // 当前页码超出范围时回退到最后一页
+      const maxPage = Math.max(1, Math.ceil(tableData.value.length / getForm.PageSize));
+      if (getForm.PageIndex > maxPage) getForm.PageIndex = maxPage;
+      // 刷新列表后同步当前选中工单组的最新状态与明细
+      const groupOrder = currentRow.group_order;
+      if (groupOrder) {
+        const row = tableData.value.find((item: any) => item.group_order === groupOrder);
+        if (row) {
+          Object.keys(currentRow).forEach(k => delete currentRow[k]);
+          Object.assign(currentRow, row);
+          queryDetail(groupOrder);
+        } else {
+          clearDetail();
+        }
+      }
+    })
+    .catch(() => {
+      tableData.value = [];
+      total.value = 0;
+      clearDetail();
+    })
+    .finally(() => {
+      listLoading.value = false;
+    });
+};
+
+const resetQuery = () => {
+  dateRange.value = getTodayRange();
+  getForm.group_order = '';
+  getForm.nc_order_line = '';
+  getForm.start_date = dateRange.value[0];
+  getForm.end_date = dateRange.value[1];
+  getForm.PageIndex = 1;
+  tableData.value = [];
+  total.value = 0;
+  clearDetail();
+};
+
+const handleSizeChange = (val: number) => {
+  getForm.PageSize = val;
+  getForm.PageIndex = 1;
+};
+
+const handleCurrentChange = (val: number) => {
+  getForm.PageIndex = val;
+};
+
+const getGroupOrder = (row: any) => {
+  if (!row?.group_order) {
+    ElMessage.warning(t("Scheduling.WorkOrderIssue.pleaseInputGroupOrder"));
+    return "";
+  }
+  return row.group_order;
+};
+
+const confirmAction = (content: string) => {
+  return ElMessageBox.confirm(content, t("publicText.tip"), {
+    confirmButtonText: t("publicText.confirm"),
+    cancelButtonText: t("publicText.cancel"),
+    type: "warning",
+  });
+};
+
+const handleRetry = (row: any) => {
+  const group_order = getGroupOrder(row);
+  if (!group_order) return;
+  confirmAction(t("Scheduling.WorkOrderIssue.confirmRetry", [group_order]))
+    .then(() => {
+      RetryAutoUpload({
+        group_order,
+        operator_name: userStore.getUserInfo || "",
+      })
+        .then((res: any) => {
+          if (res.Success) {
+            ElMessage.success(res.Message || t("publicText.success"));
+            queryList();
+          } else {
+            ElMessage.error(res.Message || t("publicText.failure"));
+          }
+        })
+        .catch(() => { });
+    })
+    .catch(() => { });
+};
+
+const handleCalculateLoss = (row: any) => {
+  const group_order = getGroupOrder(row);
+  if (!group_order) return;
+  confirmAction(t("Scheduling.WorkOrderIssue.confirmCalculateLoss", [group_order]))
+    .then(() => {
+      CalculateMaterialLoss({
+        group_order,
+        operator_name: userStore.getUserInfo || "",
+      })
+        .then((res: any) => {
+          if (res.Success) {
+            ElMessage.success(res.Message || t("publicText.success"));
+            queryList();
+          } else {
+            ElMessage.error(res.Message || t("publicText.failure"));
+          }
+        })
+        .catch(() => { });
+    })
+    .catch(() => { });
+};
+
+const handleConfirmLoss = (row: any) => {
+  const group_order = getGroupOrder(row);
+  if (!group_order) return;
+  confirmAction(t("Scheduling.WorkOrderIssue.confirmConfirmLoss", [group_order]))
+    .then(() => {
+      ConfirmMaterialLoss({
+        group_order,
+        operator_name: userStore.getUserInfo || "",
+      })
+        .then((res: any) => {
+          if (res.Success) {
+            ElMessage.success(res.Message || t("publicText.success"));
+            queryList();
+          } else {
+            ElMessage.error(res.Message || t("publicText.failure"));
+          }
+        })
+        .catch(() => { });
+    })
+    .catch(() => { });
+};
+
+const handleSendWms = (row: any) => {
+  const group_order = getGroupOrder(row);
+  if (!group_order) return;
+  confirmAction(t("Scheduling.WorkOrderIssue.confirmSendWms", [group_order]))
+    .then(() => {
+      SendMaterialLossToWms({
+        group_order,
+        operator_name: userStore.getUserInfo || "",
+      })
+        .then((res: any) => {
+          if (res.Success) {
+            ElMessage.success(res.Message || t("publicText.success"));
+            queryList();
+          } else {
+            ElMessage.error(res.Message || t("publicText.failure"));
+          }
+        })
+        .catch(() => { });
+    })
+    .catch(() => { });
+};
+
+onMounted(() => {
+  dateRange.value = getTodayRange();
+  getForm.start_date = dateRange.value[0];
+  getForm.end_date = dateRange.value[1];
+  queryList();
+});
+</script>
+
+<style scoped>
+.el-pagination {
+  justify-content: center;
+}
+
+.fill-page {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  box-sizing: border-box;
+}
+
+.fill-page :deep(.el-card) {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.fill-page :deep(.el-card__body) {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.fill-page :deep(.v-split) {
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 0;
+}
+
+.pane-body {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.pane-table {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.pane-pagination {
+  flex: 0 0 auto;
+  padding-top: 8px;
+}
+
+.mb-2 {
+  margin-bottom: 8px;
+}
+
+.detail-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  font-size: 16px;
+  font-weight: 600;
+  border-radius: 4px 4px 0 0;
+}
+
+.detail-message {
+  font-size: 13px;
+  font-weight: 400;
+  color: #909399;
+}
+
+/* 整行标红（领料小于BOM需求） */
+:deep(.el-table .row-red > td.el-table__cell) {
+  background-color: #f56c6c !important;
+  color: #fff;
+}
+
+/* 少退大于理论损耗时，少退单元格高亮 */
+:deep(.short-return-highlight) {
+  color: #f56c6c;
+  font-weight: bold;
+}
+
+/* 整行红底时高亮文字改为白色，避免看不清 */
+:deep(.el-table .row-red .short-return-highlight) {
+  color: #fff;
+}
+</style>

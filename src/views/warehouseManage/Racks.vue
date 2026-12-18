@@ -47,12 +47,12 @@
                         {{ row.type === 1 ? t('racks.type1') : t('racks.type0') }}
                     </template>
                 </el-table-column>
-                <el-table-column prop="mode" :label="t('racks.mode')"
+                <!-- <el-table-column prop="mode" :label="t('racks.mode')"
                     :min-width="getColumnWidth('mode')" align="center" />
                 <el-table-column prop="qty" :label="t('racks.qty')"
                     :min-width="getColumnWidth('qty')" align="right" />
                 <el-table-column prop="level" :label="t('racks.level')"
-                    :min-width="getColumnWidth('level')" align="center" />
+                    :min-width="getColumnWidth('level')" align="center" /> -->
                 <el-table-column prop="stts" :label="t('racks.stts')"
                     :min-width="getColumnWidth('stts')" align="center">
                     <template #default="{ row }">
@@ -61,9 +61,13 @@
                         </el-tag>
                     </template>
                 </el-table-column>
+                <el-table-column prop="point" :label="t('racks.currentPoint')"
+                    :min-width="getColumnWidth('point')" show-overflow-tooltip />
+                <el-table-column prop="lock_no" :label="t('racks.currentTask')"
+                    :min-width="getColumnWidth('lock_no')" show-overflow-tooltip />
                 <el-table-column prop="usage" :label="t('racks.usage')"
                     :min-width="getColumnWidth('usage')" align="right" />
-                <el-table-column prop="cell_begin" :label="t('racks.cell_begin')"
+                <!-- <el-table-column prop="cell_begin" :label="t('racks.cell_begin')"
                     :min-width="getColumnWidth('cell_begin')" show-overflow-tooltip />
                 <el-table-column prop="cell_end" :label="t('racks.cell_end')"
                     :min-width="getColumnWidth('cell_end')" show-overflow-tooltip />
@@ -74,7 +78,7 @@
                 <el-table-column prop="ip_wifi" :label="t('racks.ip_wifi')"
                     :min-width="getColumnWidth('ip_wifi')" show-overflow-tooltip />
                 <el-table-column prop="mac_wifi" :label="t('racks.mac_wifi')"
-                    :min-width="getColumnWidth('mac_wifi')" show-overflow-tooltip />
+                    :min-width="getColumnWidth('mac_wifi')" show-overflow-tooltip /> -->
                 <el-table-column prop="warehouse" :label="t('racks.warehouse')"
                     :min-width="getColumnWidth('warehouse')" show-overflow-tooltip />
                 <el-table-column prop="controller" :label="t('racks.controller')"
@@ -83,14 +87,14 @@
                     :min-width="getColumnWidth('customer')" show-overflow-tooltip />
                 <el-table-column prop="dsc" :label="t('racks.dsc')"
                     :min-width="getColumnWidth('dsc')" show-overflow-tooltip />
-                <el-table-column prop="crt_dt" :label="t('racks.crt_dt')"
+                <!-- <el-table-column prop="crt_dt" :label="t('racks.crt_dt')"
                     :min-width="getColumnWidth('crt_dt')" align="center">
                     <template #default="{ row }">
                         {{ formatDate(row.crt_dt) }}
                     </template>
                 </el-table-column>
                 <el-table-column prop="crt_usr" :label="t('racks.crt_usr')"
-                    :min-width="getColumnWidth('crt_usr')" align="center" />
+                    :min-width="getColumnWidth('crt_usr')" align="center" /> -->
                 <el-table-column prop="ud_dt" :label="t('racks.ud_dt')"
                     :min-width="getColumnWidth('ud_dt')" align="center">
                     <template #default="{ row }">

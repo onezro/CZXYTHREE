@@ -2,7 +2,7 @@
     <div class="p-2">
         <el-card shadow="always" :body-style="{ padding: '8px' }">
             <div class="flex justify-between">
-                <el-form ref="searchFormRef" :model="searchForm" label-width="auto" :inline="true" :size="'small'"
+                <el-form ref="searchFormRef" :model="searchForm" :inline="true" :size="'small'"
                     @submit.prevent>
                     <el-form-item :label="t('AGV.plateBaseData.mcNo')" prop="agvmcid_no" class="mb-2">
                         <el-select v-model="searchForm.agvmcid_no" clearable filterable style="width: 180px"
@@ -192,11 +192,19 @@
                     :min-width="getColumnWidth('IsCalcBox')" align="center">
                     <template #default="{ row }">{{ yesNoText(row.IsCalcBox) }}</template>
                 </el-table-column>
+               
                 <el-table-column prop="IsAuto" :label="t('AGV.plateBaseData.isAuto')"
                     :min-width="getColumnWidth('IsAuto')" align="center"  :fixed="'right'">
                     <template #default="{ row }">
                         <el-switch v-model="row.IsAuto" active-value="Y" inactive-value="N"
                             :loading="row._autoLoading" @change="handleAutoChange(row)" />
+                    </template>
+                </el-table-column>
+                <el-table-column prop="VerifyIsEnable" :label="t('AGV.plateBaseData.verifyIsEnable')"
+                    :min-width="getColumnWidth('VerifyIsEnable')" align="center" :fixed="'right'">
+                    <template #default="{ row }">
+                        <el-switch v-model="row.VerifyIsEnable" :active-value="1" :inactive-value="0"
+                            :loading="row._verifyLoading" @change="handleVerifyEnableChange(row)" />
                     </template>
                 </el-table-column>
                 <el-table-column prop="InStoreType" :label="t('AGV.plateBaseData.inStoreType')"
@@ -423,6 +431,12 @@
                                 :active-text="t('publicText.yes')" :inactive-text="t('publicText.no')" />
                         </el-form-item>
                     </el-col>
+                    <el-col :span="12">
+                        <el-form-item :label="t('AGV.plateBaseData.verifyIsEnable')" prop="VerifyIsEnable">
+                            <el-switch v-model="addForm.VerifyIsEnable" :active-value="1" :inactive-value="0"
+                                :active-text="t('publicText.enable')" :inactive-text="t('publicText.disable')" />
+                        </el-form-item>
+                    </el-col>
                 </el-row>
                 <el-row :gutter="20">
                     <el-col :span="24">
@@ -612,6 +626,12 @@
                                 :active-text="t('publicText.yes')" :inactive-text="t('publicText.no')" />
                         </el-form-item>
                     </el-col>
+                    <el-col :span="12">
+                        <el-form-item :label="t('AGV.plateBaseData.verifyIsEnable')" prop="VerifyIsEnable">
+                            <el-switch v-model="editForm.VerifyIsEnable" :active-value="1" :inactive-value="0"
+                                :active-text="t('publicText.enable')" :inactive-text="t('publicText.disable')" />
+                        </el-form-item>
+                    </el-col>
                 </el-row>
                 <el-row :gutter="20">
                     <el-col :span="24">
@@ -635,17 +655,17 @@
 </template>
 
 <script setup lang="ts">
-import { AddPlateBaseData, UpdatePlateBaseData, UpdatePlateBaseDataStatus, DeletePlateBaseData, QueryPlateBaseData, GetEquipment, GetPoint, GetAllValorLine } from "@/api/AGV/plateBaseData";
+import { AddPlateBaseData, UpdatePlateBaseData, UpdatePlateBaseDataStatus, DeletePlateBaseData, QueryPlateBaseData, GetEquipment, GetPoint } from "@/api/AGV/plateBaseData";
+import { GetAgvLineName } from "@/api/AGV/index";
 import {
     ref,
     reactive,
-    nextTick,
     onMounted,
-    onBeforeUnmount,
 } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { useUserStoreWithOut } from "@/stores/modules/user";
 import { useTableColumnWidth } from '@/hooks/useTableColumnWidth';
+import { useTableHeight } from '@/hooks/useTableHeight';
 import { useI18n } from "vue-i18n";
 import dayjs from "dayjs";
 
@@ -654,8 +674,8 @@ const { t } = useI18n();
 
 const loading = ref(false);
 const submitLoading = ref(false);
-const tableHeight = ref(0);
 const eltableRef = ref();
+const { tableHeight } = useTableHeight(eltableRef);
 const tableData = ref<any[]>([]);
 const total = ref(0);
 
@@ -704,6 +724,7 @@ const defaultForm = () => ({
     BoxNum: null as number | null,
     BoxNum2: null as number | null,
     isNgPolling: "N" as string,
+    VerifyIsEnable: 0 as number,
 });
 
 const addForm = reactive(defaultForm());
@@ -786,6 +807,12 @@ const toYn = (value: any) => {
     return s === "Y" || s === "1" || s === "TRUE" ? "Y" : "N";
 };
 
+// 后端 VerifyIsEnable 可能是 null/1/0/"1"/true 等，统一成数字 1/0
+const to10 = (value: any) => {
+    const s = String(value ?? "").toUpperCase();
+    return s === "1" || s === "Y" || s === "TRUE" ? 1 : 0;
+};
+
 // 修改接口提交字段：原数据 + 用户修改后的数据；
 // 不含 4 个红线字段 agvmcid_taskno / agv_listen / agv_upstts / agv_listenDt
 const pickFields = (src: any) => ({
@@ -812,6 +839,7 @@ const pickFields = (src: any) => ({
     BoxNum: src.BoxNum ?? null,
     BoxNum2: src.BoxNum2 ?? null,
     isNgPolling: toYn(src.isNgPolling ?? "N"),
+    VerifyIsEnable: to10(src.VerifyIsEnable ?? 0),
 });
 
 const resetAddForm = () => {
@@ -862,7 +890,14 @@ const getData = () => {
                 const list = data.list || data.rows || [];
                 tableData.value = list.map((row: any) => {
                     const isAuto = toYn(row.IsAuto);
-                    return { ...row, IsAuto: isAuto, _autoSaved: isAuto };
+                    const verifyEnable = to10(row.VerifyIsEnable);
+                    return {
+                        ...row,
+                        IsAuto: isAuto,
+                        _autoSaved: isAuto,
+                        VerifyIsEnable: verifyEnable,
+                        _verifySaved: verifyEnable,
+                    };
                 });
                 total.value = data.Total ?? data.total ?? 0;
             } else {
@@ -891,7 +926,7 @@ const loadDropdowns = () => {
             pointList.value = res.Data;
         }
     });
-    GetAllValorLine({}).then((res: any) => {
+    GetAgvLineName({}).then((res: any) => {
         if (res.Data && Array.isArray(res.Data)) {
             lineList.value = res.Data;
         }
@@ -1042,6 +1077,34 @@ const handleAutoChange = (row: any) => {
         });
 };
 
+// 列表上下板机点位启用开关：调用 Update 接口保存，失败则回滚
+const handleVerifyEnableChange = (row: any) => {
+    const newVal = row.VerifyIsEnable;
+    // 与后端原值一致说明不是用户手动切换（如组件挂载时的回填），不提交
+    if (newVal === row._verifySaved) return;
+    row._verifyLoading = true;
+    UpdatePlateBaseData({
+        ...pickFields(row),
+        UserNo: userStore.getUserInfo || "",
+    })
+        .then((res: any) => {
+            if (res.Success) {
+                row._verifySaved = newVal;
+                ElMessage.success(res.Message || res.Msg || t("message.editSuccess"));
+            } else {
+                row.VerifyIsEnable = row._verifySaved;
+                ElMessage.error(res.Message || res.Msg || t("message.editFailure"));
+            }
+        })
+        .catch(() => {
+            row.VerifyIsEnable = row._verifySaved;
+            ElMessage.error(t("message.editFailure"));
+        })
+        .finally(() => {
+            row._verifyLoading = false;
+        });
+};
+
 const handleDelete = (row: any) => {
     ElMessageBox.confirm(
         `${t("publicText.confirm")}${t("publicText.delete")}【${row.agvmcid_no} - ${row.agvmcid_Point} - ${row.agvmcid_Address}】?`,
@@ -1080,21 +1143,9 @@ const handleDelete = (row: any) => {
         });
 };
 
-const getScreenHeight = () => {
-    nextTick(() => {
-        tableHeight.value = window.innerHeight - 220;
-    });
-};
-
 onMounted(() => {
-    getScreenHeight();
-    window.addEventListener("resize", getScreenHeight);
     loadDropdowns();
     getData();
-});
-
-onBeforeUnmount(() => {
-    window.removeEventListener("resize", getScreenHeight);
 });
 </script>
 

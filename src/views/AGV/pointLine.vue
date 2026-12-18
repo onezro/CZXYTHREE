@@ -87,6 +87,12 @@
                             :label="`${item.pointID} - ${item.pointName}`" :value="item.pointID" />
                     </el-select>
                 </el-form-item>
+                <el-form-item :label="t('AGV.pointLine.status')" prop="status">
+                    <el-switch v-model="addForm.status" active-value="0" inactive-value="-1" />
+                    <span class="ml-2 text-xs text-gray-500">
+                        {{ isStatusEnabled(addForm.status) ? t('AGV.pointLine.statusEnabled') : t('AGV.pointLine.statusDisabled') }}
+                    </span>
+                </el-form-item>
                 <el-form-item :label="t('AGV.pointLine.remark')" prop="remark">
                     <el-input v-model="addForm.remark" :placeholder="t('AGV.pointLine.inputRemark')" clearable
                         type="textarea" :rows="2" resize="none" />
@@ -188,6 +194,7 @@ const pageObj = reactive({
 const addForm = reactive({
     startpoint: "",
     endpoint: "",
+    status: "0",
     remark: "",
 });
 
@@ -293,6 +300,7 @@ const handleCurrentChange = (val: number) => {
 const openAdd = () => {
     addForm.startpoint = "";
     addForm.endpoint = "";
+    addForm.status = "0";
     addForm.remark = "";
     addVisible.value = true;
 };
@@ -318,6 +326,7 @@ const submitAdd = () => {
             const params = {
                 startpoint: addForm.startpoint,
                 endpoint: addForm.endpoint,
+                status: String(addForm.status),
                 remark: addForm.remark,
                 UserNo: userStore.getUserInfo || "",
             };

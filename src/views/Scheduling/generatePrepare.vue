@@ -20,6 +20,29 @@
                     <el-input v-model="getForm.WOGroup" placeholder="" clearable @clear="searhData"
                         @keyup.enter.native="searhData" style="width: 200px" />
                 </el-form-item>
+                <el-form-item :label="t('Scheduling.generatePrepare.ProductName')" class="mb-2">
+                    <el-input v-model="getForm.ProductName" placeholder="" clearable @clear="searhData"
+                        @keyup.enter.native="searhData" style="width: 200px" />
+                </el-form-item>
+                <el-form-item :label="t('Scheduling.generatePrepare.ProductSpec')" class="mb-2">
+                    <el-input v-model="getForm.ProductSpec" placeholder="" clearable @clear="searhData"
+                        @keyup.enter.native="searhData" style="width: 200px" />
+                </el-form-item>
+                <el-form-item :label="t('Scheduling.generatePrepare.PlanStartTime')" class="mb-2">
+                    <el-date-picker v-model="getForm.PlanStartRange" type="daterange" value-format="YYYY-MM-DD"
+                        :start-placeholder="t('publicText.startDate')" :end-placeholder="t('publicText.endDate')"
+                        :range-separator="t('publicText.to')" clearable @change="searhData" style="width: 240px" />
+                </el-form-item>
+                <el-form-item :label="t('Scheduling.generatePrepare.PlanEndTime')" class="mb-2">
+                    <el-date-picker v-model="getForm.PlanEndRange" type="daterange" value-format="YYYY-MM-DD"
+                        :start-placeholder="t('publicText.startDate')" :end-placeholder="t('publicText.endDate')"
+                        :range-separator="t('publicText.to')" clearable @change="searhData" style="width: 240px" />
+                </el-form-item>
+                <el-form-item :label="t('Scheduling.generatePrepare.DeliveryDate')" class="mb-2">
+                    <el-date-picker v-model="getForm.DeliveryDateRange" type="daterange" value-format="YYYY-MM-DD"
+                        :start-placeholder="t('publicText.startDate')" :end-placeholder="t('publicText.endDate')"
+                        :range-separator="t('publicText.to')" clearable @change="searhData" style="width: 240px" />
+                </el-form-item>
                 <el-form-item :label="t('Scheduling.generatePrepare.UploadStatus')" class="mb-2">
                     <el-select v-model="getForm.status" placeholder="" clearable @clear="searhData"
                         @change="searhData" style="width: 200px">
@@ -77,7 +100,7 @@
                 <el-table-column :label="t('Scheduling.generatePrepare.DeliveryDate')" prop="DeliveryDate" :min-width="getColumnWidth('DeliveryDate')" />
                 <el-table-column :label="t('Scheduling.generatePrepare.GroupStatus')" prop="GroupStatus" :min-width="getColumnWidth('GroupStatus')" fixed="right">
                     <template #default="{ row }">
-                        <el-tag :type="getStatusType(row.GroupStatus)">{{ getGroupStatusName(row.GroupStatus) }}</el-tag>
+                        <el-tag :type="getStatusStyle(row.GroupStatus).type" :effect="getStatusStyle(row.GroupStatus).effect">{{ getGroupStatusName(row.GroupStatus) }}</el-tag>
                     </template>
                 </el-table-column>
                 <el-table-column :label="t('Scheduling.generatePrepare.UploadStatus')" prop="status" :min-width="getColumnWidth('status')" fixed="right">
@@ -119,7 +142,9 @@ import dayjs from "dayjs";
 import { useUserStoreWithOut } from "@/stores/modules/user";
 const userStore = useUserStoreWithOut();
 import { useI18n } from "vue-i18n";
+import { useRoute } from "vue-router";
 const { t } = useI18n();
+const route = useRoute();
 const tableData = ref([
 ]);
 
@@ -135,7 +160,12 @@ const getForm = ref({
     Line: '',
     WOGroup: '',
     status: '',
-    groupStatus: ''
+    groupStatus: '',
+    ProductName: '',
+    ProductSpec: '',
+    PlanStartRange: [] as any[],
+    PlanEndRange: [] as any[],
+    DeliveryDateRange: [] as any[]
 })
 const groupStatusOptions = computed(() => [
     { value: 0, label: t('Scheduling.generatePrepare.statusScheduled') },
@@ -143,6 +173,7 @@ const groupStatusOptions = computed(() => [
     { value: 2, label: t('Scheduling.generatePrepare.statusCalled') },
     { value: 3, label: t('Scheduling.generatePrepare.statusReceived') },
     { value: 4, label: t('Scheduling.generatePrepare.statusReceivedCompleted') },
+    { value: 5, label: t('Scheduling.generatePrepare.statusInProduction') },
     { value: 99, label: t('Scheduling.generatePrepare.statusWorkOrderCompleted') },
     { value: 999, label: t('Scheduling.generatePrepare.statusWorkOrderCancelled') },
 ])
@@ -166,7 +197,20 @@ const searhData = () => {
     getData()
 }
 const getData = () => {
-    QueryWorkOrderList(getForm.value).then((res: any) => {
+    const { PlanStartRange, PlanEndRange, DeliveryDateRange, ...rest } = getForm.value
+    const params: any = { ...rest }
+    if (!params.ProductName) delete params.ProductName
+    if (!params.ProductSpec) delete params.ProductSpec
+    const setDateRange = (fromKey: string, toKey: string, range: any) => {
+        if (range && range.length === 2) {
+            params[fromKey] = range[0]
+            params[toKey] = range[1]
+        }
+    }
+    setDateRange('PlanStartFrom', 'PlanStartTo', PlanStartRange)
+    setDateRange('PlanEndFrom', 'PlanEndTo', PlanEndRange)
+    setDateRange('DeliveryDateFrom', 'DeliveryDateTo', DeliveryDateRange)
+    QueryWorkOrderList(params).then((res: any) => {
         if (res.Success) {
             total.value = res.Data.total
             tableData.value = res.Data.rows
@@ -233,6 +277,10 @@ const { getColumnWidth } = useTableColumnWidth(tableMasterRef, tableData, {
 });
 onMounted(() => {
     getLineList();
+    // 从备料间货架库存等页面跳转过来时，带工单组编码直接查询
+    if (route.query.WOGroup) {
+        getForm.value.WOGroup = route.query.WOGroup as string;
+    }
     getData();
 });
 
@@ -243,23 +291,25 @@ const getGroupStatusName = (status: number) => {
         2: t('Scheduling.generatePrepare.statusCalled'),
         3: t('Scheduling.generatePrepare.statusReceived'),
         4: t('Scheduling.generatePrepare.statusReceivedCompleted'),
+        5: t('Scheduling.generatePrepare.statusInProduction'),
         99: t('Scheduling.generatePrepare.statusWorkOrderCompleted'),
         999: t('Scheduling.generatePrepare.statusWorkOrderCancelled')
     };
     return statusMap[status] ?? t('publicText.unknown');
 };
 
-const getStatusType = (status: number) => {
-    const typeMap: Record<number, string> = {
-        0: 'info',
-        1: 'warning',
-        2: 'primary',
-        3: 'success',
-        4: 'success',
-        99: 'success',
-        999: 'danger'
+const getStatusStyle = (status: number) => {
+    const map: Record<number, { type: string; effect: 'dark' | 'light' | 'plain' }> = {
+        0: { type: 'success', effect: 'light' },
+        1: { type: 'warning', effect: 'dark' },
+        2: { type: 'primary', effect: 'plain' },
+        3: { type: 'success', effect: 'dark' },
+        4: { type: 'primary', effect: 'light' },
+        5: { type: 'warning', effect: 'light' },
+        99: { type: 'success', effect: 'plain' },
+        999: { type: 'danger', effect: 'dark' }
     };
-    return typeMap[status] ?? 'info';
+    return map[status] ?? { type: 'info', effect: 'light' };
 };
 
 const getUploadStatusName = (status: number) => {

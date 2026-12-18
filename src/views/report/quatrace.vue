@@ -20,15 +20,16 @@
             </el-input>
           </el-form-item>
           <el-form-item class="mb-2">
-            <el-date-picker v-show="SearchText == 'D'" v-model="dateValue" type="datetimerange" range-separator="至"
+            <el-date-picker v-show="SearchText == 'D'" v-model="dateValue" type="datetimerange" range-separator="-"
               start-placeholder="开始日期" end-placeholder="结束日期" size="small" value-format="YYYY-MM-DD HH:mm:ss"
-              :default-time="['00:00:00', '23:59:59']" :clearable="false">
+              style="width: 340px;" :shortcuts="shortcuts1" :default-time="defaultTimeRange"
+              :clearable="false" :disabled-date="disabledDate">
             </el-date-picker>
           </el-form-item>
           <el-form-item :label="t('report.quatrace.line')" prop="line" class="mb-2">
             <el-select v-model="searchForm.SearchModel.LineName" :placeholder="t('report.quatrace.selectLine')"
               style="width: 200px">
-              <el-option v-for="item in lineData" :key="item.LineName" :label="item.LineDesc" :value="item.LineName" />
+              <el-option v-for="item in lineData" :key="item.line" :label="item.line" :value="item.line" />
             </el-select>
           </el-form-item>
           <el-form-item :label="t('report.quatrace.equipment')" prop="equipment" class="mb-2">
@@ -93,18 +94,20 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, watch, onMounted, onBeforeUnmount, nextTick } from "vue";
+import { ref, reactive, watch, onMounted } from "vue";
 import { ElMessage, ElLoading } from "element-plus";
 import { useI18n } from "vue-i18n";
 import { useRoute } from "vue-router";
 import {
   QueryPCBDateBackTo,
-  GetCamstarValorLine,
   GetCamstarValorEquip,
 } from "@/api/report/index";
+import { GetSMTValorLine } from "@/api/smtApply/changeover";
 import dayjs from "dayjs";
 import { useTableColumnWidth } from "@/hooks/useTableColumnWidth";
 import { exportTableByRef } from "@/utils/exportExcel/generalExportExcel";
+import { shortcuts1, disabledDate } from "@/utils/dataMenu";
+import { useTableHeight } from "@/hooks/useTableHeight";
 import { useExport } from "@/utils/exportExcel/loadingExcel";
 
 const { t } = useI18n();
@@ -115,10 +118,14 @@ const tableRef = ref();
 const tableData = ref<any[]>([]);
 const sortedData = ref<any[]>([]);
 const total = ref(0);
-const tableHeight = ref(0);
+const { tableHeight } = useTableHeight(tableRef, { minHeight: 200 });
 const lineData = ref<any[]>([]);
 const equipmentData = ref<any[]>([]);
-const dateValue = ref<any[]>([]);
+const dateValue = ref<[string, string] | null>(null);
+const defaultTimeRange = [
+  new Date(2000, 0, 1, 0, 0, 0),
+  new Date(2000, 0, 1, 23, 59, 59),
+];
 const SearchText = ref("S");
 const sortProp = ref("DateTime");
 const sortOrder = ref("ascending");
@@ -245,9 +252,7 @@ const handleSortChange = ({ prop, order }: any) => {
 };
 
 const getLineData = () => {
-  GetCamstarValorLine({
-    LineName: "",
-  }).then((res: any) => {
+  GetSMTValorLine({}).then((res: any) => {
     lineData.value = res.Data;
   });
 };
@@ -358,22 +363,10 @@ const handleCurrentChange = (val: number) => {
   getAllData();
 };
 
-const getScreenHeight = () => {
-  nextTick(() => {
-    tableHeight.value = window.innerHeight - 220;
-  });
-};
-
 onMounted(() => {
-  getScreenHeight();
-  window.addEventListener("resize", getScreenHeight);
   getLineData();
   getEquipmentData();
   searchForm.SearchModel.ContainerName = route.query.SerialNumber as string; // 使用查询参数时使用
-});
-
-onBeforeUnmount(() => {
-  window.removeEventListener("resize", getScreenHeight);
 });
 </script>
 

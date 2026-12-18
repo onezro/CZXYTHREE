@@ -254,7 +254,7 @@
                 <!-- <el-table-column prop="MaterialRequestDetail_CellId" :label="t('Scheduling.CallMaterials.CellId')"
                     :min-width="getDetailColumnWidth('MaterialRequestDetail_CellId')" show-overflow-tooltip /> -->
                 
-                <el-table-column :label="t('Scheduling.CallMaterials.IsMesCell')" :min-width="getDetailColumnWidth('MaterialRequestDetail_IsMesCell')" align="center">
+                <!-- <el-table-column :label="t('Scheduling.CallMaterials.IsMesCell')" :min-width="getDetailColumnWidth('MaterialRequestDetail_IsMesCell')" align="center">
                     <template #default="{ row }">
                         <el-tag :type="getRequestInfoTypeText(row.MaterialRequest_CallTypeText)" size="small">
                             {{ row.MaterialRequest_CallTypeText }}
@@ -267,7 +267,7 @@
                             {{ row.MaterialRequestDetail_SyncMES === 1 ? t('Scheduling.CallMaterials.Synced') : t('Scheduling.CallMaterials.NotSynced') }}
                         </el-tag>
                     </template>
-                </el-table-column>
+                </el-table-column> -->
                             </el-table>
                         </div>
                         <div class="pane-pagination">
@@ -306,13 +306,17 @@ import {
     reactive,
     computed,
     onMounted,
+    onActivated,
+    onDeactivated,
 } from "vue";
 import { ElNotification, ElMessage, ElMessageBox } from "element-plus";
 import { useUserStoreWithOut } from "@/stores/modules/user";
 import dayjs from "dayjs";
 import { useI18n } from "vue-i18n";
+import { useRoute } from "vue-router";
 
 const userStore = useUserStoreWithOut();
+const route = useRoute();
 const { t } = useI18n();
 
 const eltableRef = ref();
@@ -665,8 +669,28 @@ const handleCurrentChange = (val: number) => {
     getData();
 };
 
-onMounted(() => {
+// 从工单组页面跳转过来时，带工单组编码直接查询叫料单
+const syncQueryAndLoad = () => {
+    if (route.query.WOGroup) {
+        getForm.WOGroup = String(route.query.WOGroup);
+        getForm.PageIndex = 1;
+    }
     getData();
+};
+
+onMounted(() => {
+    syncQueryAndLoad();
+});
+
+// 页面被 keep-alive 缓存时，再次跳转进入也要按工单组重新查询
+let isDeactivated = false;
+onDeactivated(() => {
+    isDeactivated = true;
+});
+onActivated(() => {
+    if (!isDeactivated) return;
+    isDeactivated = false;
+    syncQueryAndLoad();
 });
 </script>
 

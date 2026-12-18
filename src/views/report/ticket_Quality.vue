@@ -35,8 +35,8 @@
             getDataText.operationType == 'WLD'
           "
         >
-          <el-select v-model="getDataText.lineNumber" :placeholder="t('report.ticketQuality.queryLine')">
-            <el-option v-for="item in lineType" :key="item.value" :label="item.lable" :value="item.value" />
+          <el-select v-model="getDataText.lineNumber" :placeholder="t('report.ticketQuality.queryLine')" style="width: 160px">
+            <el-option v-for="item in lineType" :key="item" :label="item" :value="item" />
           </el-select>
         </el-form-item>
         <el-form-item>
@@ -45,82 +45,26 @@
       </el-form>
     </div>
 
+    <el-tabs v-model="activeBoardType" class="board-tabs">
+      <el-tab-pane :label="`${t('report.ticketQuality.singleBoard')} (${singleRows.length})`" name="single" />
+      <el-tab-pane :label="`${t('report.ticketQuality.doubleBoard')} (${doubleRows.length})`" name="double" />
+    </el-tabs>
     <div class="chart" :style="{ height: tableHeight1 }">
-      <quality-char ref="iaSon" :echarData="echarData"></quality-char>
+      <quality-char ref="iaSon" :echarData="echarData" :xAxisData="chartOrderNames"></quality-char>
     </div>
     <div>
-      <el-table ref="tableRef" :data="pagedTableData" border :height="tableHeight" size="small">
-        <el-table-column align="center" prop="OrderName" :label="t('report.ticketQuality.selectWo')"
+      <el-table ref="tableRef" :data="pagedTableData" border :height="tableHeight" size="small"
+        :header-cell-style="{ backgroundColor: '#006487', color: '#fff' }">
+        <el-table-column align="center" prop="OrderName" fixed :label="t('report.ticketQuality.selectWo')"
           :min-width="getColumnWidth('OrderName')" />
-        <el-table-column align="center" prop="Laser-Bot" label="Laser-Bot"
-          :min-width="getColumnWidth('Laser-Bot')" />
-        <el-table-column align="center" prop="DEK-Bot" label="DEK-Bot"
-          :min-width="getColumnWidth('DEK-Bot')" />
-        <el-table-column align="center" prop="SPI-Bot" label="SPI-Bot"
-          :min-width="getColumnWidth('SPI-Bot')" />
-        <el-table-column align="center" prop="NPM-Bot" label="NPM-Bot"
-          :min-width="getColumnWidth('NPM-Bot')" />
-        <el-table-column align="center" prop="AOI-1-Bot" label="AOI-1-Bot"
-          :min-width="getColumnWidth('AOI-1-Bot')" />
-        <el-table-column align="center" prop="Reflow-Bot" label="Reflow-Bot"
-          :min-width="getColumnWidth('Reflow-Bot')" />
-        <el-table-column align="center" prop="AOI-2-Bot" label="AOI-2-Bot"
-          :min-width="getColumnWidth('AOI-2-Bot')" />
-        <el-table-column align="center" prop="ICT-Bot" label="ICT-Bot"
-          :min-width="getColumnWidth('ICT-Bot')" />
-        <el-table-column align="center" prop="Laser-Top" label="Laser-Top"
-          :min-width="getColumnWidth('Laser-Top')">
-          <template #default="scope">
-            {{ scope.row['Laser-Top'] ? scope.row['Laser-Top'] : scope.row['Laser'] }}
-          </template>
-        </el-table-column>
-        <el-table-column align="center" label="DEK-Top" :min-width="getColumnWidth('DEK-Top')">
-          <template #default="scope">
-            {{ scope.row['DEK-Top'] ? scope.row['DEK-Top'] : scope.row['DEK'] }}
-          </template>
-        </el-table-column>
-        <el-table-column align="center" prop="SPI-Top" label="SPI-Top"
-          :min-width="getColumnWidth('SPI-Top')">
-          <template #default="scope">
-            {{ scope.row['SPI-Top'] ? scope.row['SPI-Top'] : scope.row['SPI'] }}
-          </template>
-        </el-table-column>
-        <el-table-column align="center" prop="NPM-Top" label="NPM-Top"
-          :min-width="getColumnWidth('NPM-Top')">
-          <template #default="scope">
-            {{ scope.row['NPM-Top'] ? scope.row['NPM-Top'] : scope.row['NPM'] }}
-          </template>
-        </el-table-column>
-        <el-table-column align="center" prop="Reflow-Top" label="Reflow-Top"
-          :min-width="getColumnWidth('Reflow-Top')">
-          <template #default="scope">
-            {{ scope.row['Reflow-Top'] ? scope.row['Reflow-Top'] : scope.row['Reflow'] }}
-          </template>
-        </el-table-column>
-        <el-table-column align="center" prop="AOI-1-Top" label="AOI-1-Top"
-          :min-width="getColumnWidth('AOI-1-Top')">
-          <template #default="scope">
-            {{ scope.row['AOI-1-Top'] ? scope.row['AOI-1-Top'] : scope.row['AOI-1'] }}
-          </template>
-        </el-table-column>
-        <el-table-column align="center" prop="AOI-2-Top" label="AOI-2-Top"
-          :min-width="getColumnWidth('AOI-2-Top')">
-          <template #default="scope">
-            {{ scope.row['AOI-2-Top'] ? scope.row['AOI-2-Top'] : scope.row['AOI-2'] }}
-          </template>
-        </el-table-column>
-        <el-table-column align="center" prop="ICT-Top" label="ICT-Top"
-          :min-width="getColumnWidth('ICT-Top')">
-          <template #default="scope">
-            {{ scope.row['ICT-Top'] ? scope.row['ICT-Top'] : scope.row['ICT'] }}
-          </template>
-        </el-table-column>
+        <el-table-column v-for="col in dynamicColumns" :key="col" align="center" :prop="col" :label="col"
+          :min-width="getColumnWidth(col)" />
       </el-table>
       <div class="block" style="margin-top: 15px">
         <el-pagination align="center" background size="small" @size-change="handleSizeChange"
           @current-change="handleCurrentChange" :current-page="currentPage" :page-size="pageSize"
-          :page-sizes="[5, 10, 20, 50, 100]" layout="total,sizes, prev, pager, next, jumper"
-          :total="tableData.length" />
+          :page-sizes="[20, 50, 100, 200]" layout="total,sizes, prev, pager, next, jumper"
+          :total="activeRows.length" />
       </div>
     </div>
   </div>
@@ -129,21 +73,24 @@
 <script setup lang="ts">
 import qualityChar from "@/components/char/quality_char.vue";
 import { XY_PCBAHisYieldControl } from "@/api/report/index";
+import { GetAllValorLine } from "@/api/smtApply/changeover";
 import { useTableColumnWidth } from "@/hooks/useTableColumnWidth";
+import { useTableHeight } from "@/hooks/useTableHeight";
+import { isDoubleSideRow, sortOperationNames } from "@/utils/operationSort";
 import { useI18n } from "vue-i18n";
 import { ElMessageBox, ElLoading,ElMessage } from "element-plus";
-import { ref, reactive, computed, onMounted, onUnmounted, watch } from "vue";
+import { ref, reactive, computed, onMounted, onUnmounted, watch, nextTick } from "vue";
 
 const { t } = useI18n();
 
 const tableRef = ref();
-const tableHeight = ref(0);
 const tableHeight1 = ref("0px");
-const tableData = ref<any[]>([]);
-const echarData = ref<any[]>([]);
+const processedRows = ref<any[]>([]);
+const activeBoardType = ref<"single" | "double">("single");
 const value1 = ref("");
 const currentPage = ref(1);
-const pageSize = ref(10);
+const pageSize = ref(20);
+const { tableHeight, calcTableHeight } = useTableHeight(tableRef, { minHeight: 200 });
 let loadingInstance: any = null;
 
 const getDataText = reactive({
@@ -164,23 +111,47 @@ const selectType = [
   { lable: t("report.ticketQuality.woLineTime"), value: "WLD" },
 ];
 
-const lineType = [
-  { lable: "Line1", value: 1 },
-  { lable: "Line2", value: 2 },
-  { lable: "Line3", value: 3 },
-];
+const lineType = ref<string[]>([]);
 
 const disabledDate = (time: Date) => {
   return time.getTime() > Date.now();
 };
 
-const { getColumnWidth } = useTableColumnWidth(tableRef, tableData);
+const singleRows = computed(() => processedRows.value.filter((row) => !isDoubleSideRow(row)));
+const doubleRows = computed(() => processedRows.value.filter((row) => isDoubleSideRow(row)));
+const activeRows = computed(() => (activeBoardType.value === "single" ? singleRows.value : doubleRows.value));
+const dynamicColumns = computed(() => {
+  const operationSet = new Set<string>();
+  activeRows.value.forEach((row) => {
+    Object.keys(row).forEach((key) => {
+      if (key !== "OrderName") operationSet.add(key);
+    });
+  });
+  return sortOperationNames(Array.from(operationSet));
+});
+
+const { getColumnWidth } = useTableColumnWidth(tableRef, activeRows);
 
 const pagedTableData = computed(() => {
   const start = (currentPage.value - 1) * pageSize.value;
   const end = start + pageSize.value;
-  return tableData.value.slice(start, end);
+  return activeRows.value.slice(start, end);
 });
+
+const chartOrderNames = computed(() => activeRows.value.map((item: any) => item.OrderName));
+
+const echarData = computed(() =>
+  dynamicColumns.value.map((col) => ({
+    name: col,
+    type: "line",
+    showSymbol: true,
+    symbol: "circle",
+    symbolSize: 6,
+    smooth: true,
+    connectNulls: true,
+    data: activeRows.value.map((item: any) => item[col] ?? null),
+  })),
+);
 
 const startLoading = () => {
   loadingInstance = ElLoading.service({ lock: true, text: "加载中~", background: "rgba(0, 0, 0, 0.2)" });
@@ -194,66 +165,62 @@ watch(value1, (value: any) => {
   }
 });
 
+const getOrderNumbers = (orderName: unknown): number[] =>
+  (String(orderName ?? "").match(/\d+/g) || []).map(Number);
+
 const dataProse = (data: any[]) => {
-  const arr: any[] = [];
+  const rowMap = new Map<unknown, any>();
   data.forEach((item: any) => {
-    const index = arr.findIndex((wo) => wo.OrderName == item.OrderName);
-    if (index > -1) {
-      arr[index][item.OperationName] = item.Yield;
-    } else {
-      arr.push({
-        OrderName: item.OrderName,
-        [item.OperationName]: item.Yield,
-      });
+    const { OrderName, OperationName } = item;
+    let row = rowMap.get(OrderName);
+    if (!row) {
+      row = { OrderName };
+      rowMap.set(OrderName, row);
+    }
+    if (OperationName) {
+      row[OperationName] = item.Yield;
     }
   });
-  arr.sort((a, b) => {
-    const aTime = a.OrderName.match(/\d+/g);
-    const bTime = b.OrderName.match(/\d+/g);
-    return aTime - bTime;
+  const arr = Array.from(rowMap.values()).sort((a: any, b: any) => {
+    const aNums = getOrderNumbers(a.OrderName);
+    const bNums = getOrderNumbers(b.OrderName);
+    const len = Math.max(aNums.length, bNums.length);
+    for (let i = 0; i < len; i++) {
+      const diff = (aNums[i] ?? 0) - (bNums[i] ?? 0);
+      if (diff !== 0) return diff;
+    }
+    return String(a.OrderName ?? "").localeCompare(String(b.OrderName ?? ""));
   });
-  tableData.value = arr;
-  const arr2 = arr.map((item) => {
-    return {
-      name: item.OrderName,
-      type: "line",
-      showSymbol: true,
-      symbol: "circle",
-      symbolSize: 8,
-      data: [
-        item["Laser-Bot"],
-        item["DEK-Bot"],
-        item["NPM-Bot"],
-        item["AOI-1-Bot"],
-        item["Reflow-Bot"],
-        item["AOI-2-Bot"],
-        item["ICT-Bot"],
-        item["Laser-Top"] ? item["Laser-Top"] : item["Laser"],
-        item["SPI-Top"] ? item["SPI-Top"] : item["SPI"],
-        item["SPI-Top"] ? item["SPI-Top"] : item["SPI"],
-        item["NPM-Top"] ? item["NPM-Top"] : item["NPM"],
-        item["AOI-1-Top"] ? item["AOI-1-Top"] : item["AOI-1"],
-        item["Reflow-Top-Top"] ? item["Reflow-Top-Top"] : item["Reflow-Top-1"],
-        item["AOI-2-Top"] ? item["AOI-2-Top"] : item["AOI-2-1"],
-        item["ICT-Top"] ? item["ICT-Top"] : item["ICT-1"],
-      ],
-    };
-  });
-  echarData.value = arr2;
   endLoading();
+  return arr;
+};
+
+const applyRows = (rows: any[]) => {
+  processedRows.value = rows;
+  const hasSingle = rows.some((row) => !isDoubleSideRow(row));
+  const hasDouble = rows.some((row) => isDoubleSideRow(row));
+  if (activeBoardType.value === "single" && !hasSingle && hasDouble) {
+    activeBoardType.value = "double";
+  } else if (activeBoardType.value === "double" && !hasDouble && hasSingle) {
+    activeBoardType.value = "single";
+  }
 };
 
 const getData = () => {
- 
   XY_PCBAHisYieldControl(getDataText).then((res: any) => {
     if (res.Success) {
-      dataProse(res.Data);
+      currentPage.value = 1;
+      applyRows(dataProse(Array.isArray(res.Data) ? res.Data : []));
     } else {
-     
+      processedRows.value = [];
       ElMessage.error(res.Message);
     }
   });
 };
+
+watch(activeBoardType, () => {
+  currentPage.value = 1;
+});
 
 const handleSizeChange = (val: number) => {
   currentPage.value = 1;
@@ -265,13 +232,25 @@ const handleCurrentChange = (val: number) => {
 };
 
 const getScreenHeight1 = () => {
-  const innerHeight = window.innerHeight || document.documentElement.innerHeight || document.body.clientHeight;
-  tableHeight.value = (innerHeight - 210) * 0.5 - 50;
+  const innerHeight = window.innerHeight || document.documentElement.clientHeight || document.body.clientHeight;
   tableHeight1.value = (innerHeight - 210) * 0.5 + "px";
+  nextTick(calcTableHeight);
+};
+
+const getLineList = () => {
+  GetAllValorLine({}).then((res: any) => {
+    lineType.value =
+      res && res.Success && Array.isArray(res.Data)
+        ? res.Data.map((item: any) => item.line).filter(Boolean)
+        : [];
+  }).catch(() => {
+    lineType.value = [];
+  });
 };
 
 onMounted(() => {
   getScreenHeight1();
+  getLineList();
   window.addEventListener("resize", getScreenHeight1, false);
 });
 
@@ -285,6 +264,9 @@ onUnmounted(() => {
   padding: 20px;
   .form {
     display: flex;
+  }
+  .board-tabs {
+    margin-bottom: 4px;
   }
 }
 </style>

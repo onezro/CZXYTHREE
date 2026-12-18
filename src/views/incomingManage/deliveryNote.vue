@@ -14,6 +14,12 @@
                             :placeholder="t('incomingManage.deliveryNote.arrivalNoPlaceholder')" clearable
                             @clear="searchData" @keyup.enter.native="searchData" style="width: 180px" />
                     </el-form-item>
+                    <el-form-item :label="t('incomingManage.deliveryNote.materialCode')" prop="materialCode"
+                        class="mb-2">
+                        <el-input v-model="getForm.MaterialCode"
+                            :placeholder="t('incomingManage.deliveryNote.materialCodePlaceholder')" clearable
+                            @clear="searchData" @keyup.enter.native="searchData" style="width: 180px" />
+                    </el-form-item>
                     <el-form-item :label="t('incomingManage.deliveryNote.result')" prop="result" class="mb-2">
                         <el-select v-model="getForm.Result" clearable
                             :placeholder="t('incomingManage.deliveryNote.resultPlaceholder')" style="width: 180px">
@@ -245,9 +251,8 @@
                             </el-select>
                             <!-- 定量检验：显示自动判定的结果 -->
                             <span v-else>
-                                <el-tag :type="row.Result === 1 ? 'success' : 'danger'" size="small">
-                                    {{ row.Result === 1 ? t('incomingManage.deliveryNote.qualified') :
-                                        t('incomingManage.deliveryNote.unqualified') }}
+                                <el-tag :type="getDetailResultTagType(row.Result)" size="small">
+                                    {{ getDetailResultText(row.Result) }}
                                 </el-tag>
                             </span>
                         </template>
@@ -305,8 +310,7 @@
                 <el-table-column :label="t('incomingManage.deliveryNote.measuredValue')" prop="MeasuredValue"
                     width="120" align="right" />
                 <el-table-column :label="t('incomingManage.deliveryNote.detailResult')" width="100" align="center">
-                    <template #default="{ row }">{{ row.Result === 1 ? t('incomingManage.deliveryNote.qualified') :
-                        t('incomingManage.deliveryNote.unqualified') }}</template>
+                    <template #default="{ row }">{{ getDetailResultText(row.Result) }}</template>
                 </el-table-column>
             </el-table>
             <template #footer>
@@ -356,11 +360,12 @@
 
 <script setup lang="ts">
 import { QueryArrivalInspectionList, QueryArrivalInspectionDetailList, SaveInspectionResult, SubmitInspectionResult, UpdateReviewResult, DeleteArrivalInspection, UploadArrivalAttachment, QueryArrivalAttachment, DownloadArrivalAttachment, DeleteArrivalAttachment, QueryInspectionFile, DownloadInspectionFile } from "@/api/incomingManage/index";
-import { ref, reactive, computed, nextTick, onMounted, onBeforeUnmount } from "vue";
+import { ref, reactive, computed, onMounted } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { Document, Loading, Download } from "@element-plus/icons-vue";
 import dayjs from "dayjs";
 import { useTableColumnWidth } from '@/hooks/useTableColumnWidth';
+import { useTableHeight } from '@/hooks/useTableHeight';
 import { useUserStoreWithOut } from "@/stores/modules/user";
 import { useI18n } from "vue-i18n";
 
@@ -368,7 +373,7 @@ const userStore = useUserStoreWithOut();
 const { t } = useI18n();
 const eltableRef = ref();
 const inspectTableRef = ref();
-const tableHeight = ref(0);
+const { tableHeight } = useTableHeight(eltableRef);
 const tableData = ref<any[]>([]);
 const total = ref(0);
 const getForm = reactive({
@@ -376,6 +381,7 @@ const getForm = reactive({
     PageSize: 50,
     IQCNo: "",
     ArrivalNo: "",
+    MaterialCode: "",
     Result: undefined as number | undefined,
     ReviewResult: undefined as number | undefined,
 });
@@ -425,6 +431,7 @@ const getData = () => {
         PageSize: getForm.PageSize,
         IQCNo: getForm.IQCNo || undefined,
         ArrivalNo: getForm.ArrivalNo || undefined,
+        MaterialCode: getForm.MaterialCode || "",
         Result: getForm.Result,
         ReviewResult: getForm.ReviewResult,
     }).then((res: any) => {
@@ -462,6 +469,20 @@ const getResultText = (result: number) => {
 };
 const getResultType = (result: number) => {
     if (result === 0) return "info";
+    if (result === 1) return "success";
+    return "danger";
+};
+
+// 明细结果（QueryArrivalInspectionDetailList）：null=待检，0=不合格，1=合格
+const getDetailResultText = (result: number | null | undefined) => {
+    if (result === null || result === undefined) return t("incomingManage.deliveryNote.notTested");
+    if (result === 0) return t("incomingManage.deliveryNote.unqualified");
+    if (result === 1) return t("incomingManage.deliveryNote.qualified");
+    return t("incomingManage.deliveryNote.unqualified");
+};
+const getDetailResultTagType = (result: number | null | undefined) => {
+    if (result === null || result === undefined) return "info";
+    if (result === 0) return "danger";
     if (result === 1) return "success";
     return "danger";
 };
@@ -530,7 +551,7 @@ const openInspectDialog = async (row: any) => {
                 DetectionMethod: item.DetectionMethod || '',
                 SortNo: item.SortNo,
                 MeasuredValue: item.MeasuredValue ?? null,
-                Result: row.Result == 0 ? "" : item.Result,
+                Result: item.Result ?? null,
             }));
             inspectForm.ArrivalId = row.ArrivalId;
             inspectForm.IQCNo = row.IQCNo;
@@ -917,18 +938,9 @@ const inspectTableData = computed(() => inspectForm.Details);
 const { getColumnWidth: getInspectColumnWidth } = useTableColumnWidth(inspectTableRef, inspectTableData, {
     excludeTypes: ['selection', 'index']
 });
-const getScreenHeight = () => {
-    nextTick(() => {
-        tableHeight.value = window.innerHeight - 180;
-    });
-};
-
 onMounted(() => {
-    getScreenHeight();
-    window.addEventListener("resize", getScreenHeight);
     getData();
 });
-onBeforeUnmount(() => window.removeEventListener("resize", getScreenHeight));
 </script>
 
 <style scoped>

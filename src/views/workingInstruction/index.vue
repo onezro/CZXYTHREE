@@ -4,6 +4,9 @@
       <el-form :inline="true" class="flex justify-between" size="small" @submit.prevent>
         <el-form-item>
           <el-button type="primary" @click="openAdd">{{ t('publicText.add') }}</el-button>
+          <el-button type="warning" :loading="excelPreviewLoading" @click="selectExcelFile">Excel 预览</el-button>
+          <input ref="excelFileInputRef" type="file" accept=".xlsx" style="display: none"
+            @change="handleExcelFileChange" />
         </el-form-item>
         <el-form-item>
           <el-input v-model="getForm.SearchModel.ProductName" clearable :placeholder="t('publicText.pleaseInput')"
@@ -195,6 +198,52 @@
         <iframe :src="pdfsrc || ''" style="width: 100%; height: 100%"></iframe>
       </div>
     </el-dialog>
+    <el-dialog v-model="excelPreviewVisible" class="excel-preview-dialog" width="96%" :append-to-body="true"
+      :fullscreen="isExcelFullscreen" :close-on-click-modal="false" :close-on-press-escape="false" align-center
+      @close="handleExcelPreviewClose" @closed="excelSrc = ''">
+      <template #header>
+        <div class="excel-preview-header">
+          <div class="excel-preview-heading">
+            <div class="excel-preview-icon">
+              <el-icon><Document /></el-icon>
+            </div>
+            <div class="excel-preview-title-group">
+              <span class="excel-preview-title">Excel 预览</span>
+              <span class="excel-preview-subtitle" :title="excelFileName">
+                {{ excelFileName || "未选择文件" }}
+              </span>
+            </div>
+          </div>
+          <div class="excel-preview-actions">
+            <div class="excel-version-filter">
+              <span class="excel-version-label">NC 版本</span>
+              <el-input v-model="ncVersionFilter" class="excel-version-input" size="small" placeholder="如 3831"
+                clearable />
+            </div>
+            <el-tag class="excel-preview-tag" type="success" effect="light" size="small">只读预览</el-tag>
+            <el-button class="fullscreen-button" type="primary" plain size="small" @click="toggleExcelFullscreen">
+              <el-icon><FullScreen /></el-icon>
+              {{ isExcelFullscreen ? "退出全屏" : "全屏预览" }}
+            </el-button>
+          </div>
+        </div>
+      </template>
+      <div class="excel-preview-workspace">
+        <div class="excel-preview-content">
+          <ExcelPreview v-if="excelPreviewVisible && excelSrc" :base64String="excelSrc"
+            :ncVersion="ncVersionFilter" @update:ncVersion="ncVersionFilter = $event" />
+        </div>
+      </div>
+      <template #footer>
+        <div class="excel-preview-footer">
+          <span class="excel-preview-footer-note">
+            <el-icon><InfoFilled /></el-icon>
+            支持工作表切换及滚动查看
+          </span>
+          <el-button @click="excelPreviewVisible = false">{{ t("publicText.close") }}</el-button>
+        </div>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -211,6 +260,7 @@ import { useI18n } from "vue-i18n";
 import { ElMessage, ElMessageBox, ElNotification, ElLoading } from "element-plus";
 import { ref, reactive, watch, onBeforeMount, onMounted, onBeforeUnmount, nextTick } from "vue";
 import { useTableColumnWidth } from "@/hooks/useTableColumnWidth";
+import ExcelPreview from "@/components/excelPreview/index.vue";
 
 const { t } = useI18n();
 const userStore = useUserStoreWithOut();
@@ -229,6 +279,14 @@ const getForm = reactive({
 const dialogVisible = ref(false);
 const editVisible = ref(false);
 const browseVisible = ref(false);
+const excelPreviewVisible = ref(false);
+const excelPreviewLoading = ref(false);
+const isExcelFullscreen = ref(false);
+const ncVersionFilter = ref("");
+const excelFileName = ref("");
+const excelFileInputRef = ref<HTMLInputElement>();
+
+const excelSrc = ref("");
 const pdfsrc = ref<string | null>(null);
 const pdfName = ref("");
 const formRef = ref();
@@ -278,9 +336,54 @@ const getData = () => {
 };
 
 const getPdfSrc = (guid: string, name: string) => {
-  pdfsrc.value = `http://172.20.99.21:5998/SOPAddress/${guid}.pdf`;
+  pdfsrc.value = `http://172.16.28.120:12027/ShareFloder_Prod/SOPAddress/${guid}.pdf`;
   pdfName.value = name;
   browseVisible.value = true;
+};
+
+const selectExcelFile = () => {
+  excelFileInputRef.value?.click();
+};
+
+const handleExcelFileChange = async (event: Event) => {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = "";
+
+  if (!file) return;
+
+  if (!/\.xlsx$/i.test(file.name)) {
+    ElMessage.warning("请选择 .xlsx 格式的 Excel 文件");
+    return;
+  }
+
+  excelPreviewLoading.value = true;
+
+  try {
+    excelSrc.value = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result as string);
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(file);
+    });
+    excelFileName.value = file.name;
+    ncVersionFilter.value = "";
+    excelPreviewVisible.value = true;
+  } catch (error) {
+    console.error("Excel 文件读取失败:", error);
+    ElMessage.error("Excel 文件读取失败");
+  } finally {
+    excelPreviewLoading.value = false;
+  }
+};
+
+const toggleExcelFullscreen = () => {
+  isExcelFullscreen.value = !isExcelFullscreen.value;
+};
+
+const handleExcelPreviewClose = () => {
+  isExcelFullscreen.value = false;
+  ncVersionFilter.value = "";
 };
 
 const downLoadPdf = async () => {
@@ -311,7 +414,7 @@ const handleDelete = (row: any) => {
     .then(() => {
       DeleteXYLProductSOP({
         ProductName: row.prosop_product,
-        UserNo: userStore.getToken(),
+        UserNo: userStore.getUserInfo,
       }).then((res: any) => {
         if (res.Success) {
           ElMessage({
@@ -485,9 +588,9 @@ const upLoad = () => {
     formData.append("base64String2", fileListUp2.value[0].raw, customNames.value[1]);
   }
   formData.append("ProductName", productName.value);
-  formData.append("UserNo", userStore.getToken());
+  formData.append("UserNo", userStore.getUserInfo);
   InsertXYLProductSOPNew(formData).then((res: any) => {
-    if (res.Code == 200) {
+    if (res.Success) {
       ElMessage({
         message: res.Msg,
         type: "success",
@@ -559,10 +662,10 @@ const edit = () => {
   formData.append("ProductName", editForm.ProductName);
   formData.append("upfilename1", String(editForm.upfilename1));
   formData.append("upfilename2", String(editForm.upfilename2));
-  formData.append("UserNo", userStore.getToken());
+  formData.append("UserNo", userStore.getUserInfo);
 
   UpdateXYLProductSOPNew(formData).then((res: any) => {
-    if (res.Code == 200) {
+    if (res.Success) {
       ElMessage({
         message: res.Msg,
         type: "success",
@@ -728,6 +831,194 @@ onBeforeUnmount(() => {
 
   .el-form-item {
     margin-bottom: 0;
+  }
+}
+
+:global(.excel-preview-dialog) {
+  overflow: hidden;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 16px 48px rgba(31, 45, 61, 0.18);
+}
+
+:global(.excel-preview-dialog .el-dialog__header) {
+  margin-right: 0;
+  padding: 14px 20px;
+  border-bottom: 1px solid #e4eaf0;
+  background: #fff;
+}
+
+:global(.excel-preview-dialog .el-dialog__headerbtn) {
+  top: 18px;
+  right: 16px;
+}
+
+:global(.excel-preview-dialog .el-dialog__body) {
+  overflow: hidden;
+  padding: 0;
+  background: #f3f6f8;
+}
+
+:global(.excel-preview-dialog .el-dialog__footer) {
+  padding: 10px 20px;
+  border-top: 1px solid #e4eaf0;
+  background: #fff;
+}
+
+:global(.excel-preview-dialog .excel-preview-header) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-width: 0;
+  padding-right: 30px;
+}
+
+:global(.excel-preview-dialog .excel-preview-heading) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+:global(.excel-preview-dialog .excel-preview-icon) {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  color: #006487;
+  background: #e8f3f7;
+  font-size: 19px;
+}
+
+:global(.excel-preview-dialog .excel-preview-title-group) {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  text-align: left;
+}
+
+:global(.excel-preview-dialog .excel-preview-title) {
+  color: #1f2d3d;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 22px;
+}
+
+:global(.excel-preview-dialog .excel-preview-subtitle) {
+  overflow: hidden;
+  max-width: 48vw;
+  color: #8492a6;
+  font-size: 12px;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:global(.excel-preview-dialog .excel-version-filter) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+:global(.excel-preview-dialog .excel-version-label) {
+  color: #606266;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+:global(.excel-preview-dialog .excel-version-input) {
+  width: 110px;
+}
+
+:global(.excel-preview-dialog .excel-version-input .el-input__inner) {
+  text-align: center;
+}
+
+:global(.excel-preview-dialog .excel-preview-actions) {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 10px;
+}
+
+:global(.excel-preview-dialog .fullscreen-button) {
+  display: inline-flex;
+  gap: 4px;
+  margin: 0;
+}
+
+:global(.excel-preview-dialog .excel-preview-workspace) {
+  box-sizing: border-box;
+  height: calc(100vh - 175px);
+  min-height: 320px;
+  padding: 12px;
+}
+
+:global(.excel-preview-dialog .excel-preview-content) {
+  width: 100%;
+  height: 100%;
+  overflow: auto;
+  border: 1px solid #dfe5ea;
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(31, 45, 61, 0.06);
+}
+
+:global(.excel-preview-dialog .excel-preview-footer) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+:global(.excel-preview-dialog .excel-preview-footer-note) {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #909399;
+  font-size: 12px;
+}
+
+:global(.excel-preview-dialog.is-fullscreen) {
+  width: 100vw !important;
+  max-width: 100vw !important;
+  height: 100vh !important;
+  max-height: 100vh !important;
+  margin: 0;
+  border-radius: 0;
+}
+
+:global(.excel-preview-dialog.is-fullscreen .excel-preview-workspace) {
+  height: calc(100vh - 116px);
+}
+
+@media (max-width: 640px) {
+  :global(.excel-preview-dialog .excel-preview-header) {
+    gap: 8px;
+    padding-right: 26px;
+  }
+
+  :global(.excel-preview-dialog .excel-preview-icon),
+  :global(.excel-preview-dialog .excel-preview-tag),
+  :global(.excel-preview-dialog .excel-preview-footer-note) {
+    display: none;
+  }
+
+  :global(.excel-preview-dialog .excel-preview-subtitle) {
+    max-width: 34vw;
+  }
+
+  :global(.excel-preview-dialog .excel-preview-workspace) {
+    padding: 8px;
+  }
+
+  :global(.excel-preview-dialog .excel-preview-footer) {
+    justify-content: flex-end;
   }
 }
 </style>

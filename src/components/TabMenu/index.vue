@@ -412,8 +412,33 @@ const upTop = () => {
 }
 const toggleScroll = () => {
   let wrap = scrollMenuRes.value.wrapRef
+  const maxScrollTop = wrap.scrollHeight - wrap.clientHeight;
+
+  // 优先将高亮菜单滚动到可视区域
+  const activeEl = wrap.querySelector('.isActive') as HTMLElement | null;
+  if (activeEl && maxScrollTop > 0) {
+    const wrapRect = wrap.getBoundingClientRect();
+    const activeRect = activeEl.getBoundingClientRect();
+    // 高亮项在滚动内容中的位置
+    const activeTop = activeRect.top - wrapRect.top + wrap.scrollTop;
+    const activeBottom = activeTop + activeRect.height;
+    const isVisible =
+      activeTop >= wrap.scrollTop &&
+      activeBottom <= wrap.scrollTop + wrap.clientHeight;
+
+    if (!isVisible) {
+      // 滚动至高亮项居中显示
+      const target = Math.min(
+        Math.max(activeTop - (wrap.clientHeight - activeRect.height) / 2, 0),
+        maxScrollTop
+      );
+      smoothScrollTo(wrap, target, 500);
+      return;
+    }
+  }
+
   if (isScroll.value) {
-    smoothScrollTo(wrap, wrap.scrollHeight - wrap.clientHeight, 500);
+    smoothScrollTo(wrap, maxScrollTop, 500);
   } else {
     smoothScrollTo(wrap, 0, 500);
   }
